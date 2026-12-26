@@ -1734,3 +1734,32 @@ test("static file negotiation handles missing headers and exhausted rate-limit s
     isolated.server.close();
   }
 });
+
+test("verified suspension appeals never create a workspace session", async () => {
+  const admin = await client("admin");
+  const password = randomUUID();
+  await app.store.provision("patient", password);
+  const credentials = { email: "patient@example.invalid", password };
+  const active = await client();
+  await active.post("password-login", credentials);
+  assert.equal((await active.post("verify-email", { code: mail[0].code, appeal: "review" })).status, 409);
+  assert.equal((await admin.post("suspend-account", { id: "patient", days: "1", reason: "Synthetic review" })).status, 303);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const visitor = await client();
+    assert.equal((await visitor.post("password-login", credentials)).status, 303);
+    const page = await visitor.request("/verify-email");
+    assert.match(page.body, /Verify and request review/);
+    const code = mail.at(-1).code;
+    assert.equal((await visitor.post("verify-email", { code })).status, 403);
+    const response = await visitor.post("verify-email", { code, appeal: "review" });
+    assert.equal(response.status, 200);
+    assert.match(response.body, /Review requested/);
+    assert.equal((await visitor.request("/app/overview")).headers.get("location"), "/login");
+    clockOffset += 61000;
+  }
+  assert.equal(app.store.get("SELECT COUNT(*) AS n FROM suspension_appeals").n, 1);
+  assert.match((await admin.request("/app/operations")).body, /Review requested/);
+  await admin.post("reinstate-account", { id: "patient" });
+  assert.equal(app.store.get("SELECT COUNT(*) AS n FROM suspension_appeals").n, 0);
+});
