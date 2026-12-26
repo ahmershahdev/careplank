@@ -79,7 +79,13 @@ test("public site, authentication and mobile role workspace are accessible", asy
   await drawer.evaluate((element) =>
     Promise.all(element.getAnimations().map((animation) => animation.finished)),
   );
+  const recordsPage = page.waitForResponse(
+    (response) =>
+      response.request().isNavigationRequest() &&
+      new URL(response.url()).pathname === "/app/records",
+  );
   await page.getByRole("link", { name: "Health records", exact: true }).click();
+  expect((await recordsPage).status()).toBe(200);
   await expect(page).toHaveURL(/\/app\/records$/);
   await page
     .getByLabel("Document title")
