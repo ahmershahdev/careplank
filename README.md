@@ -119,7 +119,7 @@ npm run test:load
 | Server | 100% branch coverage | First-party server code |
 | Browser | 351/351 and 4/4 branches | Application and service worker harness |
 | Android | 136/136 branches | Java under Robolectric |
-| iOS | 5 simulator tests passed, 100/178 lines | Swift branch coverage remains open |
+| iOS | 6 simulator tests passed, 124/204 lines | LLVM reported no Swift branch counters |
 
 See the [verification report](docs/RELEASE-VERIFICATION.md) for run details,
 limitations and the remaining device tests. The [workflow matrix](docs/QUALITY.md#workflow-test-matrix)
@@ -127,7 +127,7 @@ maps tests to user actions.
 
 ## Open milestones
 
-All 35 browser tests passed. The [device and recovery report](docs/RELEASE-VERIFICATION.md#companion-and-recovery-review) covers the Android offline exercise, the iOS simulator and the five- and ten-client container tests.
+All 36 browser tests passed on a clean checkout. The [device and recovery report](docs/RELEASE-VERIFICATION.md#companion-and-recovery-review) covers the Android offline exercise, the iOS simulator and the five- and ten-client container tests.
 
 | Open issue | Remaining work |
 | --- | --- |

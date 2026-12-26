@@ -26,8 +26,9 @@ These results apply to [version 0.1.0-preview.1](https://github.com/ahmershahdev
 
 The Android 11 emulator reloaded the workspace on resume. With its local
 connection removed, it showed the offline page. Restoring the connection and
-choosing **Try again** returned to the overview. The [iOS simulator run](https://github.com/ahmershahdev/careplank/actions/runs/52009934454)
-passed four hosted tests and one UI test. The [verification report](RELEASE-VERIFICATION.md)
+choosing **Try again** returned to the overview. The [iOS simulator run](https://github.com/ahmershahdev/careplank/actions/runs/52018267634)
+passed five hosted tests and one UI test, including a simulated network failure
+and a suspension from a separate WebKit session. The [verification report](RELEASE-VERIFICATION.md)
 lists the coverage limits, role checks and container measurements.
 
 ## How to verify the remaining work
@@ -35,7 +36,7 @@ lists the coverage limits, role checks and container measurements.
 - **Identity (#2).** Sign in on each companion with a synthetic account. Suspend it from a clinic administrator session while the app is offline. Check what appears on resume, then reconnect and verify the revoked session loses access. Record how each platform protects stored session data. The local demo uses a simulated mailbox and CAPTCHA.
 - **Mobile (#7).** Repeat the device lock flow with a credential enrolled. Check the notification preview on a locked screen. Deny the camera, interrupt a consultation and revoke sharing from a second session. Record the result after reconnecting on each platform.
 - **Interface and recovery (#8).** Run keyboard and screen-reader journeys across all roles. Document focus and error recovery after losing connectivity. Repeat the restore drill and verify that operators can detect scanner outages and confirm recovery.
-- **Test coverage (#9).** Xcode measured 100 of 178 Swift lines. Collect branch counts per Swift module, cover missed paths and rerun the native and concurrent workflows. The [coverage report](https://github.com/ahmershahdev/careplank/wiki/Release-verification) records the server, browser and Java results.
+- **Test coverage (#9).** Xcode measured 124 of 204 Swift lines. LLVM emitted no Swift branch counters. Collect branch counts per Swift module, cover missed paths and rerun the native and concurrent workflows. The [coverage report](https://github.com/ahmershahdev/careplank/wiki/Release-verification) records the server, browser and Java results.
 - **Final release (#10).** Start from a clean clone of the candidate commit. Record the seed, build, native tests, coverage, five- and ten-client workloads, restore drill and SBOM together. Check documentation links and image downloads against the same tag.
 
 The checklists below describe the original scope. See the [verification report](RELEASE-VERIFICATION.md) for evidence from the local demo.
