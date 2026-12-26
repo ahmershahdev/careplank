@@ -34,7 +34,8 @@ This report records Careplank's local synthetic-data implementation and the actu
 | Snapshot / data integrity | `npm test` — consistent SQLite snapshot and restart verification |
 | Dependency, secret and container checks | `npm audit`; `npm run test:security` — locally scanned source and image; no secrets or source uploaded to a scanner service |
 | Clean working-tree release | `npm run test:release` — clean staged copy, install, syntax, HTTP/domain suite, dependency audit and CycloneDX SBOM |
-| Native runtime | Signed Android APK verified with `apksigner`; Android 11 (API 30) emulator smoke test passed. iOS requires macOS/Xcode. Physical device execution and native branch coverage remain open. |
+| Native runtime | Signed Android APK verified with `apksigner`; Android 11 (API 30) emulator smoke test passed. iOS requires macOS/Xcode. Physical device execution and Swift branch coverage remain open. |
+| Android coverage | With JDK 21 and Maven, run `mvn -B -ntp -f android/pom.xml verify`. The per-class JaCoCo gate permits zero missed branches. |
 
 See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/reports/` for machine-local generated evidence. No code, patient data, credentials or artifacts are deployed externally by these commands.
 
@@ -44,7 +45,7 @@ All 31 Playwright tests passed. The suite includes cross-browser compatibility t
 
 A clean staged install on Node.js 22.24.0 passed syntax checks and 49 Node tests. The npm audit reported zero known vulnerabilities and the clean build generated a CycloneDX SBOM. The earlier Docker verification used the pre-recovery build. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
 
-The final server coverage run executed 49 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.70% functions**. The browser gate checks each module separately. The application covered all 349 branches, and the service worker covered all four in an isolated event harness. Native branch coverage remains a separate gate.
+The final server coverage run executed 49 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.70% functions**. The browser gate checks each module separately. The application covered all 349 branches, and the service worker covered all four in an isolated event harness. Android JVM tests covered 128 of 128 Java branches. The [per-class report](evidence/android-coverage.csv) covers MainActivity and its two WebView clients. Eleven Robolectric tests on SDK 35 exercise permission cancellation, navigation, lock prompts, resume, file selection and download validation. The tests simulate system services and both inset paths. The earlier emulator run used a separate build. Swift branch coverage remains open.
 
 | Module | Line coverage | Branch coverage |
 |---|---:|---:|
