@@ -1,0 +1,32 @@
+{
+  "name": "careplank",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "node --test --test-concurrency=1 tests/integration.test.js tests/domain.test.js tests/attachments.test.js tests/views.test.js",
+    "test:e2e": "playwright test",
+    "test:browser-coverage": "node scripts/browser-coverage.js",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-exclude=tests/** --test tests/integration.test.js tests/domain.test.js tests/attachments.test.js tests/views.test.js",
+    "benchmark": "node scripts/benchmark.js",
+    "test:load": "node scripts/workload.js",
+    "test:docker": "node scripts/docker-verify.js",
+    "test:release": "node scripts/release-evidence.js",
+    "test:security": "node scripts/security-evidence.js",
+    "backup": "node --env-file-if-exists=.env scripts/backup.js",
+    "provision": "node --env-file-if-exists=.env scripts/provision-user.js",
+    "check": "node --check src/server.js && node --check src/store.js && node --check src/views.js && node --check src/auth.js && node --check src/attachments.js && node --check src/invitations.js && node --check public/app.js && node --check public/sw.js"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@playwright/test": "^1.66.1",
+    "istanbul-lib-coverage": "^3.2.2",
+    "istanbul-lib-instrument": "^6.0.3"
+  }
+}
