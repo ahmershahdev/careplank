@@ -44,6 +44,10 @@ The glacier brand mark combines a faceted C-shaped pathway and an ice-blue healt
 
 Design references informing the direction include [Godly's curated gallery](https://godly.design/), the [Awwwards Mobile Excellence guidance](https://www.awwwards.com/mobile-excellence-guidelines.pdf), and [Awwwards progressive web application case studies](https://pwa-book.awwwards.com/chapter-9). The interface uses clear actions, familiar scheduling controls and restrained motion with reduced-motion support.
 
+## Suspension review
+
+An account holder with a password and verified email can request a review while suspended. The login form sends a one-use code. Entering it on the review screen records the request and ends the verification session without granting workspace access. The clinic administrator sees **Review requested** under Operations and can reinstate access or leave the existing suspension in effect. Duplicate requests do not create additional entries. New suspensions and reinstatement clear pending requests and challenges. Maintenance removes expired appeals. The additive `suspension_appeals` table is created automatically and contains only the user ID and request timestamp.
+
 ## Security and reliability
 
 - Invitations and account provisioning trim and lowercase email addresses, bound field and label lengths and reject known disposable domains. The small local denylist is illustrative. It cannot detect every disposable address.

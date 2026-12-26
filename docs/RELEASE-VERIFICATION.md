@@ -13,7 +13,7 @@ This report records Careplank's local synthetic-data implementation and the actu
 | M3 | Directory, scheduling, reschedule/cancel, waitlists, transactional slot conflicts, clinic-room scheduling, in-app reminders and consent grants. |
 | M4 | Participant-scoped messaging, read state, scanned attachments, generic notifications, peer-to-peer local consultation and readiness lifecycle. |
 | M5 | Record creation and durable revisions, scanned attachments, clinician follow-ups, time-limited caregiver access, authorized document and patient account export. |
-| M6 | Clinic operations, room assignments, service requests, consent review, account suspension/reinstatement, clinic-scoped audit and notification retention. |
+| M6 | Clinic operations, room assignments, service requests, consent review, account suspension, verified appeals and reinstatement, clinic-scoped audit and notification retention. |
 | M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Android emulator installation and navigation passed. Physical devices, native push and iOS execution remain unverified. |
 | M8 | Responsive hospital interface, accessibility checks, SEO, caching, file quarantine and recovery, input and abuse tests. Healthcare production certification remains outside the synthetic environment. |
 | M9 | Automated unit/domain/integration, browser E2E, concurrent booking barriers, five/ten distinct clients, overload and recovery, two-minute controlled soak and verified ClamAV recovery. The full first-party 100% branch coverage gate and native device scenarios remain outstanding. |
@@ -45,7 +45,7 @@ All 31 Playwright tests passed. The suite includes cross-browser compatibility t
 
 A clean staged install on Node.js 22.24.0 passed syntax checks and 49 Node tests. The npm audit reported zero known vulnerabilities and the clean build generated a CycloneDX SBOM. The earlier Docker verification used the pre-recovery build. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
 
-The final server coverage run executed 49 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.70% functions**. The browser gate checks each module separately. The application covered all 349 branches, and the service worker covered all four in an isolated event harness. Android JVM tests covered 128 of 128 Java branches. The [per-class report](evidence/android-coverage.csv) covers MainActivity and its two WebView clients. Eleven Robolectric tests on SDK 35 exercise permission cancellation, navigation, lock prompts, resume, file selection and download validation. The tests simulate system services and both inset paths. The earlier emulator run used a separate build. Swift branch coverage remains open.
+The final server coverage run executed 50 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.72% functions**. The browser gate checks each module separately. The application covered all 349 branches, and the service worker covered all four in an isolated event harness. Android JVM tests covered 128 of 128 Java branches. The [per-class report](evidence/android-coverage.csv) covers MainActivity and its two WebView clients. Eleven Robolectric tests on SDK 35 exercise permission cancellation, navigation, lock prompts, resume, file selection and download validation. The tests simulate system services and both inset paths. The earlier emulator run used a separate build. Swift branch coverage remains open.
 
 | Module | Line coverage | Branch coverage |
 |---|---:|---:|
@@ -55,7 +55,7 @@ The final server coverage run executed 49 tests with zero failures or skips. Fir
 | Signed codes | 100% | 100% |
 | Invitations | 100% | 100% |
 | Password recovery | 100% | 100% |
-| HTTP server | 99.68% | 100% |
+| HTTP server | 99.69% | 100% |
 | SQLite domain store | 100% | 100% |
 | Views | 100% | 100% |
 
