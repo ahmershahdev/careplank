@@ -1,0 +1,83 @@
+[
+  {
+    "name": "5-distinct-role-clients",
+    "requests": 48,
+    "elapsedSeconds": 2.67,
+    "throughput": 17.99,
+    "statuses": {
+      "200": 43,
+      "303": 5
+    },
+    "p50Ms": 129.3,
+    "p95Ms": 812.94,
+    "p99Ms": 888.51,
+    "cpuMs": 3147,
+    "heapMiB": 12,
+    "rssMiB": 100
+  },
+  {
+    "name": "10-distinct-role-clients",
+    "requests": 100,
+    "elapsedSeconds": 1.92,
+    "throughput": 52.04,
+    "statuses": {
+      "200": 90,
+      "303": 10
+    },
+    "p50Ms": 148.22,
+    "p95Ms": 351.07,
+    "p99Ms": 410.46,
+    "cpuMs": 2205,
+    "heapMiB": 14,
+    "rssMiB": 106
+  },
+  {
+    "name": "10-distinct-patient-booking-barrier",
+    "requests": 40,
+    "elapsedSeconds": 1.72,
+    "throughput": 23.22,
+    "statuses": {
+      "200": 20,
+      "303": 11,
+      "409": 9
+    },
+    "p50Ms": 135.94,
+    "p95Ms": 776.88,
+    "p99Ms": 885.26,
+    "cpuMs": 2148,
+    "heapMiB": 14,
+    "rssMiB": 113
+  },
+  {
+    "name": "ramped-spike-and-overload",
+    "requests": 311,
+    "elapsedSeconds": 63.99,
+    "throughput": 4.86,
+    "statuses": {
+      "200": 241,
+      "429": 70
+    },
+    "p50Ms": 635.26,
+    "p95Ms": 1173.92,
+    "p99Ms": 1267.93,
+    "cpuMs": 3599,
+    "heapMiB": 11,
+    "rssMiB": 93
+  },
+  {
+    "name": "two-minute-soak",
+    "requests": 198,
+    "elapsedSeconds": 123.76,
+    "throughput": 1.6,
+    "statuses": {
+      "200": 192,
+      "303": 6
+    },
+    "p50Ms": 74.4,
+    "p95Ms": 139.77,
+    "p99Ms": 169.57,
+    "cpuMs": 4453,
+    "heapMiB": 16,
+    "rssMiB": 120
+  }
+]

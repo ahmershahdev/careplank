@@ -1,6 +1,7 @@
 **[Careplank](https://github.com/ahmershahdev/careplank/wiki)**
 
 - [[Local setup|Local-setup]]
+- [[Project, video and articles|Home#project-walkthrough]]
 - [[Architecture and ERDs|Architecture]]
 - [[Design]]
 - [[Security]]

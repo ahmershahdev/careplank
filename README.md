@@ -15,6 +15,13 @@ reserve a room, review consent and respond to service requests.
 | [![Hospital illustration and workspace entry](docs/screenshots/welcome.png)](docs/screenshots/welcome.png) | [![Patient overview with the next appointment and care plan](docs/screenshots/overview.png)](docs/screenshots/overview.png) |
 | [![Provider directory with availability in dark mode](docs/screenshots/providers.png)](docs/screenshots/providers.png) | [![Clinic operations with appointment counts, requests and consent](docs/screenshots/operations.png)](docs/screenshots/operations.png) |
 
+## Project walkthrough
+
+[Project page](https://ahmershah.dev/projects/careplank) · [Narrated video (6:20)](https://ahmershah.dev/projects/careplank/walkthrough-720.mp4) · [Engineering article (7 min)](https://ahmershah.dev/blogs/careplank-the-last-appointment-slot) · [Case study (7 min)](https://ahmershah.dev/blogs/careplank-case-study-a-clinic-visit)
+
+The portfolio owner will publish these pages and the video separately. Until then,
+these links may return 404. See the screenshot gallery for a preview.
+
 ## Quick start
 
 Use Node.js 22.24.0 or a later 22.x release with npm. From the repository root,
@@ -111,14 +118,16 @@ npm run test:load
 | --- | --- | --- |
 | Server | 100% branch coverage | First-party server code |
 | Browser | 351/351 and 4/4 branches | Application and service worker harness |
-| Android | 128/128 branches | Java under Robolectric |
-| iOS | 4 simulator tests passed, 89/163 lines | Swift branch coverage remains open |
+| Android | 136/136 branches | Java under Robolectric |
+| iOS | 5 simulator tests passed, 100/178 lines | Swift branch coverage remains open |
 
 See the [verification report](docs/RELEASE-VERIFICATION.md) for run details,
 limitations and the remaining device tests. The [workflow matrix](docs/QUALITY.md#workflow-test-matrix)
 maps tests to user actions.
 
 ## Open milestones
+
+All 35 browser tests passed. The [device and recovery report](docs/RELEASE-VERIFICATION.md#companion-and-recovery-review) covers the Android offline exercise, the iOS simulator and the five- and ten-client container tests.
 
 | Open issue | Remaining work |
 | --- | --- |

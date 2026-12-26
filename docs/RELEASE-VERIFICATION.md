@@ -19,6 +19,73 @@ This report records Careplank's local synthetic-data implementation and the actu
 | M9 | Automated unit/domain/integration, browser E2E, concurrent booking barriers, five/ten distinct clients, overload and recovery, two-minute controlled soak and verified ClamAV recovery. The full first-party 100% branch coverage gate and native device scenarios remain outstanding. |
 | M10 | Local Docker, Android signed APK, refreshed documentation, measured reports and screenshots. Hosted deployment is excluded. A public release/tag requires a committed, reviewed source tree. |
 
+## Companion and recovery review
+
+The updated suite passed all 35 Playwright tests. Chromium, Firefox and WebKit
+each ran the phone checks for nine accounts across six roles. The coverage
+check still requires all browser and service worker branches to run.
+
+The [resume change](https://github.com/ahmershahdev/careplank/pull/29) asks the server for the private page again
+whenever a companion returns from the background. It uses GET so it cannot
+resubmit the last form. Public sign-in forms keep their input during a short
+interruption. A private draft can be lost on refresh.
+
+### Identity and mobile checks (#2 and #7)
+
+On the Android 11 emulator, install the signed debug APK, forward port 4310
+and open the synthetic patient overview. Send the app to the background.
+Remove only the emulator's reverse mapping for port 4310 and resume the app.
+The offline page replaced the overview. Restore the mapping and tap **Try again**.
+The patient overview loaded again.
+
+The Android suite passed 12 tests and covered 136 of 136 Java branches.
+The device credential tests simulate confirmation, cancellation and a missing
+prompt. The [iOS run](https://github.com/ahmershahdev/careplank/actions/runs/52009934454) passed four hosted tests
+and one UI test. Xcode reported 100 of 178 Swift lines. A hosted test checks
+the nonpersistent data store, private GET requests and origin restrictions.
+An enrolled device, locked-screen notification previews and a revocation
+while the native workspace is offline still require direct verification.
+
+In the browser, two isolated sessions reproduce a sharing change. A patient
+revokes the caregiver grant while the caregiver is offline. On reconnect the
+record disappears and an export returns HTTP 403. Run the test with
+`npx playwright test workspace.spec.js -g "while offline"`.
+
+### Accessibility and recovery (#8)
+
+The phone test opens all nine seeded accounts across six roles. It checks the
+390-pixel viewport, automated axe rules and keyboard opening and dismissal of
+the menu. Run npx playwright test compatibility.spec.js. A screen-reader
+user still needs to verify the announced headings, status changes and focus
+when connectivity returns.
+
+The Docker check exercised a clean file, scanner rejection, quarantine during
+an outage, retry and application restart. The SQLite integration test restores
+a snapshot and reads the saved data. The two exercises use separate fixtures.
+
+### Concurrent clients and release evidence (#9 and #10)
+
+The [container run](evidence/companion-workload.json) ran the workload inside
+the local preview image. It used a disposable database with loopback clients.
+The five- and ten-client groups walked the pages allowed for their assigned roles.
+
+| Scenario | Requests | p95 | Response counts |
+| --- | ---: | ---: | --- |
+| Five clients | 48 | 812.94 ms | 43 × HTTP 200, 5 × HTTP 303 |
+| Ten clients | 100 | 351.07 ms | 90 × HTTP 200, 10 × HTTP 303 |
+| Ten patients booking one slot | 40 | 776.88 ms | 20 × HTTP 200, 11 × HTTP 303, 9 × HTTP 409 |
+| Overload and recovery | 311 | 1173.92 ms | 241 × HTTP 200, 70 × HTTP 429 |
+| Two-minute soak | 198 | 139.77 ms | 192 × HTTP 200, 6 × HTTP 303 |
+
+One of ten clients secured the disputed slot. The other nine received HTTP 409.
+The overload scenario checked quota recovery after the waiting period.
+A separate k6 run passed 540 of 540 checks over 285 requests with a 116.29 ms
+p95. These measurements describe this machine and the synthetic fixtures.
+
+The [open requirements](https://github.com/ahmershahdev/careplank/wiki/Roadmap)
+include Swift branch evidence and the clean release run. The tagged preview
+predates this review.
+
 ## Testing phase matrix
 
 | Phase | Reproducible command or evidence |
@@ -41,11 +108,11 @@ See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/re
 
 ## Measured local results
 
-All 31 Playwright tests passed. The suite includes cross-browser compatibility tests in Chromium, Firefox and WebKit, isolated component tests, service worker navigation tests and a Chromium test that exercised a simulated v3 low score, compact v2 fallback and required checkbox. They cover invitation signup, password recovery, email sign-in, the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **99.44% lines, 100% branches, 99.31% statements and 94.38% functions**.
+The preview passed all 31 Playwright tests. See the companion review above for the expanded suite. The suite includes cross-browser compatibility tests in Chromium, Firefox and WebKit, isolated component tests, service worker navigation tests and a Chromium test that exercised a simulated v3 low score, compact v2 fallback and required checkbox. They cover invitation signup, password recovery, email sign-in, the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **99.44% lines, 100% branches, 99.31% statements and 94.38% functions**.
 
 A clean staged install on Node.js 22.24.0 passed syntax checks and 50 Node tests. The npm audit reported zero known vulnerabilities and the clean build generated a CycloneDX SBOM. The earlier Docker verification used the pre-recovery build. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
 
-The final server coverage run executed 50 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.72% functions**. The browser gate checks each module separately. The application covered all 351 branches, and the service worker covered all four in an isolated event harness. Android JVM tests covered 128 of 128 Java branches. The [per-class report](evidence/android-coverage.csv) covers MainActivity and its two WebView clients. Eleven Robolectric tests on SDK 35 exercise permission cancellation, navigation, lock prompts, resume, file selection and download validation. The tests simulate system services and both inset paths. The earlier emulator run used a separate build. Swift branch coverage remains open.
+The preview server coverage run executed 50 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.72% functions**. The browser gate checks each module separately. The application covered all 351 branches, and the service worker covered all four in an isolated event harness. The previous preview covered 128 Android Java branches. The current report covers 136. The [per-class report](evidence/android-coverage.csv) covers MainActivity and its two WebView clients. Twelve Robolectric tests on SDK 35 exercise permission cancellation, navigation, lock prompts, resume, file selection and download validation. The tests simulate system services and both inset paths. The companion review above covers the newer build. Swift branch coverage remains open.
 
 | Module | Line coverage | Branch coverage |
 |---|---:|---:|

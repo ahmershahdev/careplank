@@ -1,4 +1,4 @@
 GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
-careplank-android-tests,dev.ahmershah.careplank,MainActivity,13,688,0,90,4,95,0,67,0,22
-careplank-android-tests,dev.ahmershah.careplank,MainActivity.new WebViewClient() {...},1,78,0,14,0,7,0,12,0,5
+careplank-android-tests,dev.ahmershah.careplank,MainActivity,13,718,0,94,4,118,0,70,0,23
+careplank-android-tests,dev.ahmershah.careplank,MainActivity.new WebViewClient() {...},1,93,0,18,0,7,0,14,0,5
 careplank-android-tests,dev.ahmershah.careplank,MainActivity.new WebChromeClient() {...},11,180,0,24,0,13,0,16,0,4
