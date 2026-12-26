@@ -23,11 +23,13 @@ simulator="$(xcrun simctl list devices available -j | node -e '
   if (!phone) throw Error("No iPhone simulator installed");
   console.log(phone.udid);
 ')"
+xcrun simctl bootstatus "$simulator" -b
 cp -R ios "$work/ios"
 cd "$work/ios"
 xcodegen generate
 xcodebuild test -project Careplank.xcodeproj -scheme Careplank \
   -destination "platform=iOS Simulator,id=$simulator" \
+  SWIFT_ACTIVE_COMPILATION_CONDITIONS=CAREPLANK_SYNTHETIC_TESTS \
   -parallel-testing-enabled NO -enableCodeCoverage YES \
   -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Test.xcresult"
 xcrun xccov view --report "$work/Test.xcresult"

@@ -75,7 +75,7 @@ The Android debug APK was built locally and verified with APK Signature Scheme v
 
 ### k6 workspace load
 
-With k6 2.4.0 on PATH, run `npm run test:k6`. This starts a separate loopback server on port 4199 with synthetic accounts in an in-memory database. Each virtual user signs in once, then checks the private overview and its cache headers every five seconds. The test ramps to five users, steps to ten and holds ten for two minutes. The limits require all checks to pass, no failed requests, p95 below 1.5 seconds and p99 below three seconds.
+Set `K6_BIN` to the absolute path of your k6 2.4.0 executable and run `npm run test:k6`. This starts a separate loopback server on port 4199 with synthetic accounts in an in-memory database. Each virtual user signs in once, then checks the private overview and its cache headers every five seconds. The test ramps to five users, steps to ten and holds ten for two minutes. The limits require all checks to pass, no failed requests, p95 below 1.5 seconds and p99 below three seconds.
 
 The [isolated run](evidence/k6-workspace.json) passed 538 checks across 284 requests. Median latency was 27.53 ms, p95 was 102.50 ms and p99 was 170.20 ms. A previous run during concurrent local builds failed the p99 budget at 3.29 seconds with no HTTP failures. The isolated rerun retained the same thresholds. This measures one read-heavy workflow. The booking contention and quota recovery tests use the separate Node harness.
 
