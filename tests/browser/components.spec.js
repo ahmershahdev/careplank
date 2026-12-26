@@ -463,6 +463,7 @@ test("waiting room handles stale replies, permission errors and lost peers", asy
   });
   await expect(status).toContainText("new call");
   await connect.click();
+  await expect(status).toContainText("Connecting to the clinician");
   await page.evaluate(() => {
     connection.connectionState = "failed";
     connection.onconnectionstatechange();
@@ -470,6 +471,7 @@ test("waiting room handles stale replies, permission errors and lost peers", asy
   await expect(status).toContainText("connection failed");
   await page.evaluate(() => pollRoom());
   await connect.click();
+  await expect(status).toContainText("Connecting to the clinician");
   await page.evaluate(async () => {
     window.offline = true;
     await pollRoom();
