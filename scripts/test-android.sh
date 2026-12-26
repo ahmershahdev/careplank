@@ -35,5 +35,10 @@ timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | gr
   exit 1
 }
 adb shell wm dismiss-keyguard
+adb shell wm size 720x1440
+adb shell wm density 320
+for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$setting" 0
+done
 adb install "$work/test.apk"
 node android/recovery.js

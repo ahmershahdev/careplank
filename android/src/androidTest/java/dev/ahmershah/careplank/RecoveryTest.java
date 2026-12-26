@@ -36,14 +36,15 @@ public final class RecoveryTest extends Instrumentation {
         while (SystemClock.elapsedRealtime() < deadline) {
             ArrayBlockingQueue<String> result = new ArrayBlockingQueue<>(1);
             runOnMainSync(() -> {
-                if (!web.isShown() || !web.hasWindowFocus()) {
+                if (!web.isShown() || !web.hasWindowFocus() || web.getProgress() < 100) {
                     result.offer("false");
                     return;
                 }
-                web.evaluateJavascript("(() => { if (!(" + condition + ")) return false; "
+                web.evaluateJavascript("(() => { if (document.readyState !== 'complete' || !(" + condition + ")) return false; "
                         + action + "; return true; })()", result::offer);
             });
             if ("true".equals(result.poll(3, TimeUnit.SECONDS))) {
+                waitForIdleSync();
                 Bundle report = new Bundle();
                 report.putString("phase", phase);
                 sendStatus(1, report);
@@ -64,6 +65,7 @@ public final class RecoveryTest extends Instrumentation {
             String patient = "document.querySelector('input[name=id][value=patient]')";
             awaitPage(patient, patient + ".form.querySelector('button').click()", "demo");
             awaitPage("location.pathname === '/app/overview' && navigator.serviceWorker.controller "
+                    + "&& document.fonts.status === 'loaded' && performance.now() > 3000 "
                     + "&& document.body.innerText.includes('Hello, Alex')", "", "signed-in");
             awaitPage("document.title === 'Offline | Careplank' && !document.body.innerText.includes('Alex')",
                     "", "offline");
