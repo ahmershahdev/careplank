@@ -33,8 +33,9 @@ export function createRecovery(store, { deliver, proof, clock = Date.now }) {
         account.id,
       );
       if (prior && created - prior.created < 60000) return false;
-      while (prior && proof.matches(context(prior), code, prior.digest))
-        code = newCode();
+      if (prior) {
+        while (proof.matches(context(prior), code, prior.digest)) code = newCode();
+      }
       const active = store.run(
         "UPDATE sessions SET expires=? WHERE token=? AND user_id IS NULL AND expires>?",
         created + 20 * 60000,

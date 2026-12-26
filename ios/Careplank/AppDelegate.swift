@@ -18,7 +18,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 /// Local-only companion. Cookies and page data remain in a nonpersistent WebKit store.
 final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UIDocumentPickerDelegate {
     private let origin = URL(string: "http://127.0.0.1:4310/")!
-    private lazy var web: WKWebView = {
+    private(set) lazy var web: WKWebView = {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
@@ -76,8 +76,13 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
     }
     private func unlock(completion: @escaping () -> Void) {
         let context = LAContext()
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        let enrolled = false
+        #else
         var error: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { privacyCover.isHidden = true; completion(); return }
+        let enrolled = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+        #endif
+        guard enrolled else { privacyCover.isHidden = true; completion(); return }
         locked = true; privacyCover.isHidden = false
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open your Careplank workspace") { [weak self] success, _ in
             DispatchQueue.main.async {
@@ -94,6 +99,9 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        print("Navigation policy local=\(local(url))")
+        #endif
         if local(url) { decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow); return }
         if navigationAction.navigationType == .linkActivated && ["https", "mailto"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
         decisionHandler(.cancel)
@@ -104,7 +112,15 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         if response?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true { decisionHandler(.download) }
         else { decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel) }
     }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { web.isHidden = true; offline.isHidden = false }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        print("Provisional navigation failed: \((error as NSError).code)")
+        #endif
+        if (error as NSError).code != NSURLErrorCancelled {
+            web.isHidden = true
+            offline.isHidden = false
+        }
+    }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { web.isHidden = false; offline.isHidden = true }
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(origin.host == "127.0.0.1" && origin.port == 4310 && origin.`protocol` == "http" && frame.isMainFrame ? .prompt : .deny)
