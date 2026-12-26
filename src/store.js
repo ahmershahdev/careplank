@@ -80,6 +80,44 @@ export function textValue(value, name, max = 500, min = 1) {
   return clean;
 }
 
+const disposableDomains = new Set([
+  "mailinator.com",
+  "guerrillamail.com",
+  "10minutemail.com",
+  "yopmail.com",
+]);
+
+export function emailValue(value) {
+  const email = textValue(value, "Email address", 254).toLowerCase();
+  const [local, domain, extra] = email.split("@");
+  const labels = domain?.split(".") ?? [];
+  requireValue(
+    local &&
+      local.length <= 64 &&
+      extra === undefined &&
+      !/\s/.test(email) &&
+      !local.startsWith(".") &&
+      !local.endsWith(".") &&
+      !local.includes("..") &&
+      labels.length > 1 &&
+      labels.every(
+        (part) =>
+          part.length <= 63 &&
+          /^[a-z0-9-]+$/.test(part) &&
+          !part.startsWith("-") &&
+          !part.endsWith("-"),
+      ),
+    400,
+    "Provide a valid email address.",
+  );
+  requireValue(
+    !disposableDomains.has(labels.slice(-2).join(".")),
+    400,
+    "Use a permanent email address.",
+  );
+  return email;
+}
+
 export function openStore(path) {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
@@ -430,12 +468,7 @@ export function openStore(path) {
     const encoded = await passwordHash(password);
     tx(() => {
       if (email !== undefined) {
-        const normalized = textValue(email, "Email address", 254).toLowerCase();
-        requireValue(
-          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized),
-          400,
-          "Provide a valid email address.",
-        );
+        const normalized = emailValue(email);
         requireValue(
           !get(
             "SELECT id FROM users WHERE email=? AND id<>?",
