@@ -57,7 +57,7 @@ const link = (url, label, kind = "button", glyph = "") =>
 const hidden = (name, value) =>
   `<input type="hidden" name="${e(name)}" value="${e(value)}">`;
 const form = (csrf, action, body, cls = "") =>
-  `<form method="post" action="/action/${action}" class="${cls}">${hidden("csrf", csrf)}${hidden("request_id", randomUUID())}${body}</form>`;
+  `<form method="post" action="/action/${encodeURIComponent(action)}" class="${cls}">${hidden("csrf", csrf)}${hidden("request_id", randomUUID())}${body}</form>`;
 const btn = (label, cls = "button", glyph = "") =>
   `<button class="${cls}" type="submit">${glyph ? icon(glyph) : ""}${e(label)}</button>`;
 const input = (
