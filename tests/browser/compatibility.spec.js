@@ -1,0 +1,136 @@
+import { test, expect } from "./coverage-fixture.js";
+import AxeBuilder from "@axe-core/playwright";
+
+test("public site, authentication and mobile role workspace are accessible", async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Care that comes together." }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  const scene = page.locator(".diorama img");
+  await expect(scene).toBeVisible();
+  await expect
+    .poll(() => scene.evaluate((img) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        await document.fonts.ready;
+        return document.fonts.check('800 48px "Manrope"');
+      }),
+    )
+    .toBe(true);
+  const landing = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(
+    landing.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => n.target),
+    })),
+  ).toEqual([]);
+  await page.goto("/login?mode=account");
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator(".auth-image")
+        .evaluate((img) => img.complete && img.naturalWidth > 0),
+    )
+    .toBe(true);
+  const auth = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(
+    auth.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => n.target),
+    })),
+  ).toEqual([]);
+  await page.goto("/login");
+  await page
+    .getByRole("button", { name: "Patient Alex Morgan", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Hello, Alex." }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  const dash = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(
+    dash.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => n.target),
+    })),
+  ).toEqual([]);
+  await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await page.getByRole("link", { name: "Health records", exact: true }).click();
+  await page
+    .getByLabel("Document title")
+    .fill(`Compatibility document ${browserName}`);
+  await page
+    .getByLabel("Document text")
+    .fill("Synthetic cross-browser record.");
+  await page.getByRole("button", { name: "Save record" }).click();
+  const record = page
+    .locator(".record")
+    .filter({ hasText: `Compatibility document ${browserName}` });
+  await record.getByText("Read record", { exact: true }).click();
+  await record.getByText("Attach a file", { exact: true }).click();
+  await record.locator("input[type=file]").setInputFiles({
+    name: "synthetic-note.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Synthetic browser upload"),
+  });
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: "load" }),
+    record.getByRole("button", { name: "Upload for scanning" }).click(),
+  ]);
+  await expect(
+    record.getByText(`Compatibility document ${browserName}`),
+  ).toBeVisible();
+  await record.getByText("Read record", { exact: true }).click();
+  const download = record.getByRole("link", { name: "synthetic-note.txt" });
+  await expect(download).toBeVisible();
+  const response = await page.request.get(await download.getAttribute("href"));
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toBe("Synthetic browser upload");
+});
+
+test("hospital tour and back-to-top control work with keyboard and reduced motion", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const menu = page.locator(".tour-menu");
+  await menu.locator("summary").press("Enter");
+  await expect(menu.getByRole("link", { name: "Messages" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu.locator("summary")).toBeFocused();
+  await menu.locator("summary").click();
+  await menu.getByRole("link", { name: "Messages" }).click();
+  await expect(page.locator("#guide-messages p")).toBeVisible();
+  const button = page.getByRole("button", { name: "Back to top" });
+  await button.click();
+  await expect(page.locator(".spray i").first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(button).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.locator(".care-tools a").first().click();
+  await button.press("Enter");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.locator(".skip")).toBeFocused();
+  const scene = await page.locator(".diorama img").boundingBox();
+  const tools = await page.locator(".care-tools").boundingBox();
+  expect(scene.y + scene.height).toBeLessThanOrEqual(tools.y);
+});
