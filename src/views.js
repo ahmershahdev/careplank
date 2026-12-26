@@ -145,6 +145,7 @@ const allowed = {
   records: ["overview", "records", "support", "profile"],
   admin: ["overview", "operations", "audit", "support", "profile"],
 };
+export const workspacePages = (role) => [...(allowed[role] ?? [])];
 export const allowedPage = (role, page) =>
   !!allowed[role] && (page === "notifications" || allowed[role].includes(page));
 export const pageName = (page) =>

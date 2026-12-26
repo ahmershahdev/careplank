@@ -1,4 +1,8 @@
 import { defineConfig } from "@playwright/test";
+// Each engine needs independent synthetic data and request quotas.
+const ports = { chromium: 4173, firefox: 4174, webkit: 4175 };
+const origin = (port) => `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: "./tests/browser",
   fullyParallel: false,
@@ -13,6 +17,7 @@ export default defineConfig({
       name: "chromium",
       use: {
         browserName: "chromium",
+        baseURL: origin(ports.chromium),
         launchOptions: {
           executablePath: process.env.PLAYWRIGHT_CHROME_PATH,
           args: [
@@ -27,25 +32,19 @@ export default defineConfig({
     {
       name: "firefox",
       testMatch: "**/compatibility.spec.js",
-      use: { browserName: "firefox" },
+      use: { browserName: "firefox", baseURL: origin(ports.firefox) },
     },
     {
       name: "webkit",
       testMatch: "**/compatibility.spec.js",
-      use: { browserName: "webkit" },
+      use: { browserName: "webkit", baseURL: origin(ports.webkit) },
     },
   ],
-  webServer: {
+  webServer: Object.values(ports).map((port) => ({
     command: "node tests/browser/server.js",
-    url: "http://127.0.0.1:4173/health",
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "4173",
-      APP_ORIGIN: "http://127.0.0.1:4173",
-      DATABASE_PATH: ":memory:",
-      DEMO_MODE: "true",
-    },
+    url: origin(port) + "/health",
+    env: { PORT: String(port) },
     reuseExistingServer: false,
-  },
+  })),
   reporter: "list",
 });

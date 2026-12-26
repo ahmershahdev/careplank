@@ -1,0 +1,39 @@
+name: careplank-local
+services:
+  careplank:
+    build: .
+    image: careplank:local
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      APP_ORIGIN: http://127.0.0.1:4311
+      PUBLIC_URL: https://careplank.ahmershah.dev
+      DEMO_MODE: 'true'
+      LOCAL_CONTAINER_DEMO: 'true'
+      DATABASE_PATH: /app/runtime/careplank.sqlite
+      CLAMAV_HOST: scanner
+      CLAMAV_PORT: 3310
+    ports:
+      - '127.0.0.1:4311:3000'
+    volumes:
+      - careplank-data:/app/runtime
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128
+    stop_grace_period: 15s
+  scanner:
+    image: clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    ports:
+      - '127.0.0.1:43310:3310'
+    volumes:
+      - clam-signatures:/var/lib/clamav
+    mem_limit: 3g
+    pids_limit: 128
+    security_opt: [no-new-privileges:true]
+volumes:
+  careplank-data:
+  clam-signatures:
