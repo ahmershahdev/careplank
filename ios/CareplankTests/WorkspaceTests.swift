@@ -68,6 +68,13 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(patient.web.url?.path, "/login")
         XCTAssertFalse(patient.web.isHidden)
         XCTAssertTrue(retry.isHidden)
+        // A connection can also fail after WebKit commits the new page.
+        patient.webView(patient.web, didFail: nil, withError: URLError(.networkConnectionLost))
+        XCTAssertTrue(patient.web.isHidden)
+        XCTAssertFalse(retry.isHidden)
+        patient.webView(patient.web, didFinish: nil)
+        XCTAssertFalse(patient.web.isHidden)
+        XCTAssertTrue(retry.isHidden)
         patient.webViewWebContentProcessDidTerminate(patient.web)
         XCTAssertTrue(patient.web.isHidden)
     }
