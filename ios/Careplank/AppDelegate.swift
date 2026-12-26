@@ -67,13 +67,17 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         guard let url else { return false }
         return url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port && url.user == nil && url.password == nil
     }
-    @objc private func reconnect() { offline.isHidden = true; web.isHidden = false; web.load(URLRequest(url: origin, cachePolicy: .reloadIgnoringLocalCacheData)) }
+    @objc private func reconnect() {
+        offline.isHidden = true
+        web.isHidden = true
+        web.load(URLRequest(url: origin, cachePolicy: .reloadIgnoringLocalCacheData))
+    }
     @objc private func background() { privacyCover.isHidden = false; backgroundAt = Date(); web.evaluateJavaScript("window.dispatchEvent(new Event('pagehide'))", completionHandler: nil) }
     func resumeRequest(for url: URL?) -> URLRequest? {
         guard let url, local(url), url.path.hasPrefix("/app/") else { return nil }
         return URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
     }
-    private func resumeWorkspace() {
+    func resumeWorkspace() {
         if let request = resumeRequest(for: web.url) {
             web.isHidden = true
             web.load(request)
@@ -102,8 +106,12 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open your Careplank workspace") { [weak self] success, _ in
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.locked = false
-                if success { self.privacyCover.isHidden = true; completion() }
+                if success {
+                    self.locked = false
+                    self.backgroundAt = nil
+                    completion()
+                    self.privacyCover.isHidden = true
+                }
                 else {
                     let alert = UIAlertController(title: "Workspace locked", message: "Authenticate with your device to continue.", preferredStyle: .alert)
                     alert.addAction(UIAlertAction(title: "Unlock", style: .default) { _ in self.unlock(completion: completion) })
@@ -136,7 +144,17 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
             offline.isHidden = false
         }
     }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { web.isHidden = false; offline.isHidden = true }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        self.webView(webView, didFailProvisionalNavigation: navigation, withError: error)
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        web.isHidden = true
+        offline.isHidden = false
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        web.isHidden = false
+        offline.isHidden = true
+    }
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(origin.host == "127.0.0.1" && origin.port == 4310 && origin.`protocol` == "http" && frame.isMainFrame ? .prompt : .deny)
     }

@@ -34,4 +34,20 @@ xcodebuild test -project Careplank.xcodeproj -scheme Careplank \
   -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Test.xcresult"
 xcrun xccov view --report "$work/Test.xcresult"
 xcrun xccov view --report --json "$work/Test.xcresult" > "$work/coverage.json"
+profile="$(find "$work/DerivedData/Build/ProfileData" -name Coverage.profdata -print -quit)"
+products="$work/DerivedData/Build/Products/Debug-iphonesimulator/Careplank.app"
+binary="$products/Careplank"
+if [[ -f "$products/Careplank.debug.dylib" ]]; then binary="$products/Careplank.debug.dylib"; fi
+xcrun llvm-cov export -summary-only -instr-profile="$profile" "$binary" > "$work/llvm.json"
+node - "$work/llvm.json" <<'NODE'
+const files = require(process.argv[2]).data.flatMap(entry => entry.files)
+  .filter(file => file.filename.includes('/Careplank/') && file.filename.endsWith('.swift'));
+if (!files.length) throw Error("Missing Swift application coverage");
+for (const {filename, summary} of files) {
+  const branches = summary.branches;
+  console.log(filename, branches?.count
+    ? `branches ${branches.covered}/${branches.count}`
+    : "No branch counters reported. Swift branch coverage is unverified.");
+}
+NODE
 echo "Simulator test evidence in $work"
