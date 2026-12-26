@@ -2,6 +2,8 @@
 
 All ten milestones are planned and tracked. Incrementally implement, test and verify each workstream. Dates remain open until estimated. Each milestone has one tracking issue with two detailed workstreams and explicit acceptance checks.
 
+Hosted deployment is excluded from the current delivery. See [local release verification](RELEASE-VERIFICATION.md) for the actual implementation and gate status across these milestones, including the native companion architecture and outstanding container verification.
+
 ## M1 - Product research, domain architecture and delivery foundation
 
 - [ ] Define product scope, roles, journeys, original design and accessibility targets. Analyze at least three relevant design/product references and meaningful industry workflows. Document role/action matrix, logical ERD, architecture, domain invariants, security threats, data licensing and local sandbox boundaries. Roles: Patient, invited caregiver, clinician, clinic scheduler, records administrator, administrator.

@@ -1,0 +1,32 @@
+{
+  "lines": {
+    "total": 425,
+    "covered": 337,
+    "skipped": 0,
+    "pct": 79.29
+  },
+  "statements": {
+    "total": 458,
+    "covered": 351,
+    "skipped": 0,
+    "pct": 76.63
+  },
+  "functions": {
+    "total": 64,
+    "covered": 46,
+    "skipped": 0,
+    "pct": 71.87
+  },
+  "branches": {
+    "total": 254,
+    "covered": 172,
+    "skipped": 0,
+    "pct": 67.71
+  },
+  "branchesTrue": {
+    "total": 0,
+    "covered": 0,
+    "skipped": 0,
+    "pct": "Unknown"
+  }
+}

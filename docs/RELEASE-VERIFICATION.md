@@ -1,0 +1,85 @@
+# Local release verification
+
+Creator and maintainer: [Ahmer Shah](https://ahmershah.dev/). Support: [support@ahmershah.dev](mailto:support@ahmershah.dev).
+
+This report records Careplank's local synthetic-data implementation and the actual validation phases. Hosted deployment is excluded from the current scope. The application remains a demonstration and is unsuitable for real medical data without further production security, operational and regulatory assessment.
+
+## Roadmap implementation and release gates
+
+| Milestone | Local evidence and scope |
+|---|---|
+| M1 | Role journeys, original visual system, architecture, synthetic fixtures, pinned Node and container images, documented development and security boundaries. |
+| M2 | Salted scrypt, single-use email verification, account invitations, CSRF and nonce CSP, authorization, account suspension and session revocation, audit chain, ClamAV quarantine. Live third-party email and CAPTCHA credentials remain unavailable. |
+| M3 | Directory, scheduling, reschedule/cancel, waitlists, transactional slot conflicts, clinic-room scheduling, in-app reminders and consent grants. |
+| M4 | Participant-scoped messaging, read state, scanned attachments, generic notifications, peer-to-peer local consultation and readiness lifecycle. |
+| M5 | Record creation and durable revisions, scanned attachments, clinician follow-ups, time-limited caregiver access, authorized document and patient account export. |
+| M6 | Clinic operations, room assignments, service requests, consent review, account suspension/reinstatement, clinic-scoped audit and notification retention. |
+| M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Device installation, native push and iOS execution remain unverified. |
+| M8 | Responsive hospital interface, accessibility checks, SEO, caching, file quarantine and recovery, input and abuse tests. Healthcare production certification remains outside the synthetic environment. |
+| M9 | Automated unit/domain/integration, browser E2E, concurrent booking barriers, five/ten distinct clients, overload and recovery, two-minute controlled soak and historical ClamAV recovery evidence. The full first-party 100% branch coverage gate and native device scenarios remain outstanding. |
+| M10 | Local Docker, Android signed APK, refreshed documentation, measured reports and screenshots. Hosted deployment is excluded. A public release/tag requires a committed, reviewed source tree. |
+
+## Testing phase matrix
+
+| Phase | Reproducible command or evidence |
+|---|---|
+| Syntax/build | `npm run check`; `scripts/build-android.ps1` and APK signature verification |
+| Unit/domain | `npm test` — role/ownership, scheduling conflicts, validation, consent, notification and resource invariants |
+| HTTP integration and security | `npm test` — session, CSRF/CSP, invitation and code expiry, replay, cross-clinic audit, attachment authorization, exports, scanner protocol and failure paths |
+| Browser E2E | `npm run test:e2e` — desktop and mobile Chromium workflow suite; cross-browser compatibility, file upload and accessibility tests |
+| Browser coverage | `npm run test:browser-coverage` — instrumented browser JavaScript statement/function/branch measurement |
+| Server coverage | `npm run test:coverage` — Node source coverage excluding tests |
+| Concurrency / stress / spike / soak | `npm run test:load` — five and ten distinct role clients, ten-patient booking barrier, spike and quota recovery, two-minute local soak |
+| Docker integration / recovery | `docker compose up -d --build`; `npm run test:docker` — real ClamAV scanning including harmless EICAR, outage quarantine, scanner recovery, container restart and persisted file |
+| Snapshot / data integrity | `npm test` — consistent SQLite snapshot and restart verification |
+| Dependency, secret and container checks | `npm audit`; `npm run test:security` — locally scanned source and image; no secrets or source uploaded to a scanner service |
+| Clean working-tree release | `npm run test:release` — clean staged copy, install, syntax, HTTP/domain suite, dependency audit and CycloneDX SBOM |
+| Native runtime | Signed Android APK verified with `apksigner`; no attached Android device/emulator. iOS source requires macOS/Xcode. Native execution and native branch coverage are open gates. |
+
+See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/reports/` for machine-local generated evidence. No code, patient data, credentials or artifacts are deployed externally by these commands.
+
+## Measured local results
+
+All 13 browser tests passed in one run across Chromium, Firefox and WebKit. They cover the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **79.29% lines, 67.71% branches, 76.63% statements and 71.87% functions**.
+
+A clean staged install on Node.js 22.24.0 passed syntax checks and 32 Node tests. The dependency audit reported zero known npm vulnerabilities and generated a CycloneDX SBOM. The earlier Docker and ClamAV results below are historical. Docker Desktop failed to start during this verification, so the current container build, signature refresh, restart and scanner recovery remain unverified.
+
+The final server coverage run executed 32 tests with zero failures or skips. First-party server coverage was **98.23% lines, 92.86% branches and 95.87% functions**. The 100% branch requirement is still open.
+
+| Module | Line coverage | Branch coverage |
+|---|---:|---:|
+| Backup command | 100.00% | 50.00% |
+| Attachments | 97.76% | 90.67% |
+| Authentication | 100% | 93.75% |
+| Invitations | 85.81% | 90.00% |
+| HTTP server | 98.09% | 87.34% |
+| SQLite domain store | 99.04% | 99.50% |
+| Views | 98.91% | 94.51% |
+
+The in-process HTTP harness used a separate SQLite database for each scenario. The local workload run returned the following results. The overload response is an intentional rate-limit rejection, and the subsequent recovery request returned HTTP 200.
+
+| Scenario | Requests | Result | p95 |
+|---|---:|---|---:|
+| Five independent role clients | 48 | 43 HTTP 200, 5 redirects | 97.34 ms |
+| Ten independent role clients | 100 | 90 HTTP 200, 10 redirects | 52.86 ms |
+| Ten-patient booking barrier | 40 | 20 HTTP 200, 11 redirects, 9 conflicts | 66.80 ms |
+| Spike and recovery | 311 | 241 HTTP 200, 70 HTTP 429 | 196.02 ms |
+| Two-minute soak | 198 | 192 HTTP 200, 6 redirects | 129.92 ms |
+
+The Android debug APK was built locally and verified with APK Signature Scheme v3. The earlier source scan is retained as historical evidence. The workload was a custom Node HTTP harness exercising synthetic local users. Original roadmap k6, native E2E, native runtime coverage, accessibility on actual mobile devices, and provisioned third-party services remain unverified. The native companions use WebView/WKWebView and the server uses SQLite instead of the originally proposed React Native/PostgreSQL/Redis stack. The local implementation reflects that architecture decision.
+
+### Historical container verification
+
+The original Node 22.19.0 Debian image reported 10 critical and 127 high findings. Updating to Node 22.24.0, using the December 19 official image and removing unused runtime package managers reduced those counts to one critical and 11 high findings. The remaining critical report (CVE-2023-45853) refers to MiniZip. Debian's security tracker confirms that Bookworm does not build the vulnerable component, and package inspection verified that MiniZip was absent from the application container. All 11 high findings had no fixed package version in the scanner database. These findings led to adoption of a smaller Alpine-based runtime. The initial Alpine scan detected three high, six medium and three low package findings, all involving BusyBox packages. The Dockerfile now requires patched BusyBox, busybox-binsh and ssl_client versions of at least 1.38.0-r13. The final image scan completed with zero reported vulnerabilities across its scanned OS and Node packages. All 30 tests and the scanner interruption/restart workflow passed again on the final image. The scan covers the application image, and Trivy warned that Alpine 3.25 was not yet on its EOL list. The scanner database was cached for the final local scan.
+
+### Frontend design refresh verification
+
+The hospital landing page was checked at 320, 360, 390, 760, 768, 820, 980 and 1440 pixels. The illustration stayed above the feature panel at all eight widths. Desktop and mobile screenshots are in `docs/screenshots/`. A separate dark-mode homepage scan found no violations of the selected axe WCAG 2.0 and 2.1 A and AA rules. These checks do not establish conformance or replace screen-reader and physical-device testing.
+
+### Security references
+
+- [Node.js December 2026 security release](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+- [Debian CVE-2023-45853 tracker](https://security-tracker.debian.org/tracker/CVE-2023-45853)
+- [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
+- [ClamAV INSTREAM protocol](https://docs.clamav.net/manual/Usage/ClamdProtocol.html)
+- [Android WebView unsafe file inclusion guidance](https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion)
