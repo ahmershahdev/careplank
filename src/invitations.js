@@ -5,6 +5,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import {
+  emailValue,
   passwordHash,
   textValue,
   requireValue,
@@ -19,15 +20,6 @@ export function createInvitations(
 ) {
   const digest = (id, code) =>
     createHmac("sha256", secret).update(`invite:${id}:${code}`).digest();
-  const emailValue = (value) => {
-    const email = textValue(value, "Email address", 254).toLowerCase();
-    requireValue(
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
-      400,
-      "Provide a valid email address.",
-    );
-    return email;
-  };
   async function issue(admin, data) {
     requireValue(
       admin.role === "admin" && !store.isSuspended(admin.id),

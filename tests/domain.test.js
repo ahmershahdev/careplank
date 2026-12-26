@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import {
+  emailValue,
   openStore,
   textValue,
   passwordHash,
@@ -560,5 +561,28 @@ test("credential validation and local mail fail closed", async () => {
   } finally {
     s.db.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("invitation and provisioning addresses use the same normalization policy", () => {
+  assert.equal(
+    emailValue(" Alex+1@Example.Invalid "),
+    "alex+1@example.invalid",
+  );
+  for (const email of [
+    "",
+    "a@b",
+    "a@b..c",
+    "a@-b.c",
+    "a@b.c@",
+    "a b@b.c",
+    "a..b@b.c",
+    "@b.c",
+    "a@MAILINATOR.COM",
+    "a@sub.yopmail.com",
+    "a".repeat(65) + "@b.c",
+    "a@" + "x".repeat(64) + ".com",
+  ]) {
+    assert.throws(() => emailValue(email), Problem);
   }
 });
