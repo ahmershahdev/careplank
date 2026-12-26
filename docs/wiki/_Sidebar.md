@@ -6,6 +6,6 @@
 - [[Security]]
 - [[Quality]]
 - [[Test results|Release-verification]]
-- [[Roadmap]]
+- [[Open issues and roadmap|Roadmap]]
 
 [Repository](https://github.com/ahmershahdev/careplank) · [Issues](https://github.com/ahmershahdev/careplank/issues) · [Releases](https://github.com/ahmershahdev/careplank/releases)

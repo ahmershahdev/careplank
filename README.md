@@ -118,6 +118,18 @@ See the [verification report](docs/RELEASE-VERIFICATION.md) for run details,
 limitations and the remaining device tests. The [workflow matrix](docs/QUALITY.md#workflow-test-matrix)
 maps tests to user actions.
 
+## Open milestones
+
+| Open issue | Remaining work |
+| --- | --- |
+| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Verify protected session storage, revocation and offline behavior on Android and iOS. |
+| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | Test device unlock, private notifications, permission denial and recovery after network loss. |
+| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Complete screen-reader and recovery checks across the six roles. |
+| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | Measure Swift branches and finish the native tests with multiple clients. |
+| [Release validation #10](https://github.com/ahmershahdev/careplank/issues/10) | Repeat the full release checks on one clean checkout after the remaining gates pass. |
+
+See the [wiki review](https://github.com/ahmershahdev/careplank/wiki/Roadmap) for the evidence behind each decision.
+
 ## Project guide
 
 - [Implementation](docs/IMPLEMENTATION.md) and [interface design](docs/DESIGN.md)
