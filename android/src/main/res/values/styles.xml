@@ -1,0 +1,10 @@
+<resources>
+    <style name="CareplankTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#eef4f9</item>
+        <item name="android:navigationBarColor">#102b4b</item>
+        <item name="android:windowBackground">#eef4f9</item>
+        <item name="android:colorAccent">#286bbd</item>
+    </style>
+</resources>
