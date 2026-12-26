@@ -1,0 +1,8 @@
+{
+  "cleanInstall": true,
+  "syntaxVerification": true,
+  "httpAndDomainTests": true,
+  "dependencyAudit": true,
+  "sbom": true,
+  "generatedAt": "2026-12-26T13:21:06.884Z"
+}

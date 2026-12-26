@@ -1,10 +1,9 @@
 # Careplank
 
-> Planned healthcare appointments and care coordination. Current documentation describes intended features and verification.
+> Careplank is a synthetic-data healthcare coordination demonstration. It provides role-scoped appointment scheduling, care communication, record management, care plans, caregiver sharing and clinic operations through a responsive web workspace.
 
-- [README](https://github.com/ahmershahdev/careplank/blob/main/README.md)
-- [Roadmap](https://github.com/ahmershahdev/careplank/blob/main/docs/ROADMAP.md)
-- [Architecture](https://github.com/ahmershahdev/careplank/blob/main/docs/ARCHITECTURE.md)
-- [Security](https://github.com/ahmershahdev/careplank/blob/main/docs/SECURITY-ENGINEERING.md)
-- [Quality](https://github.com/ahmershahdev/careplank/blob/main/docs/QUALITY.md)
-- [Design](https://github.com/ahmershahdev/careplank/blob/main/docs/DESIGN.md)
+- [Careplank](https://careplank.ahmershah.dev/): Public product overview.
+- [Privacy and data](https://careplank.ahmershah.dev/privacy): Data handling and demonstration scope.
+- [Full product description](https://careplank.ahmershah.dev/llms-full.txt): Implemented features and boundaries.
+- [Source repository](https://github.com/ahmershahdev/careplank): Setup, architecture and verification.
+- [Ahmer Shah](https://ahmershah.dev/): Creator and maintainer. Support contact: support@ahmershah.dev.

@@ -1,5 +1,7 @@
 # Verification, benchmarking and release plan
 
+See [local release verification](RELEASE-VERIFICATION.md) for the complete list of executable test phases, measured results and open native/coverage gates. The current testing scope is local and synthetic, with hosted deployment excluded.
+
 ## Tests throughout development
 
 - Maintain a role/task/endpoint-to-test traceability matrix covering every supported user workflow, permitted/forbidden operation, domain invariant, device permission, worker job, integration, schema and error state. Test with seeded synthetic fixtures and isolated local services.
@@ -25,6 +27,27 @@ Patient books visit, invites caregiver, uploads synthetic document, joins virtua
 Sensitive health data, revoked consent, wrong recipient, cross-clinic leakage, malicious attachments, account takeover; use synthetic health records, clinician-authored content, no autonomous diagnosis or treatment.
 
 Include each M3–M7 subworkflow from ROADMAP.md in the test matrix. Roles: Patient, invited caregiver, clinician, clinic scheduler, records administrator, administrator.
+
+## Workflow test matrix
+
+Run `npm test` for Node tests and `npm run test:e2e` for browser tests. The paths below are relative to `tests/`. These checks use synthetic accounts.
+
+| Issue and role | Workflow and expected result | Evidence |
+|---|---|---|
+| #1 All roles | Each role sees the appropriate navigation and populated or empty views | views.test.js, integration.test.js |
+| #2 Administrator and invitee | Invitation requires email proof. Expired and reused codes fail. Suspension invalidates access. | integration.test.js, domain.test.js |
+| #3 Patient and scheduler | Book, move or cancel a visit. Conflicting slots and room assignments fail. | domain.test.js, integration.test.js, browser/workspace.spec.js |
+| #4 Patient and clinician | Participants exchange messages and join a scheduled consultation. Refused media permission has a recovery path. | browser/workspace.spec.js, browser/resilience.spec.js, integration.test.js |
+| #4 and #5 Document recipients | Only authorized readers can download scanned files. Quarantine survives scanner failure. | attachments.test.js, integration.test.js, browser/compatibility.spec.js |
+| #5 Clinician, records staff and caregiver | Revision history survives edits. Revoking consent removes access to shared records. | domain.test.js, integration.test.js |
+| #6 Scheduler and administrator | Clinic requests, access decisions, room allocation and scoped audit history | domain.test.js, integration.test.js |
+| #7 Mobile browser | Navigation, small screens, offline fallback, camera denial and reconnect | browser/workspace.spec.js, browser/resilience.spec.js |
+| #8 Public and signed-in visitors | Check keyboard focus, reduced motion, automated accessibility, caching and error pages | browser/compatibility.spec.js, integration.test.js |
+| #8 Operator | Create a new snapshot, refuse replacement and reopen the database | backup.test.js, integration.test.js |
+| #9 Multiple clients | Exercise five and ten clients, one contested slot, overload and recovery | npm run test:load |
+| #10 Maintainer | Install a staged copy, check syntax, run Node tests, audit dependencies and generate the SBOM | npm run test:release |
+
+The table covers automated scenarios and does not demonstrate every action or failure path. Native push, platform authentication, device storage, lifecycle transitions and end-to-end Android and iOS execution still require device evidence. See the [verification report](RELEASE-VERIFICATION.md) for measured coverage and remaining release gates.
 
 ## Final completion (M10)
 
