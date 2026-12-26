@@ -42,6 +42,9 @@ Run `npm test` for Node tests and `npm run test:e2e` for browser tests. The path
 | #5 Clinician, records staff and caregiver | Revision history survives edits. Revoking consent removes access to shared records. | domain.test.js, integration.test.js |
 | #6 Scheduler and administrator | Clinic requests, access decisions, room allocation and scoped audit history | domain.test.js, integration.test.js |
 | #7 Mobile browser | Navigation, small screens, offline fallback, camera denial and reconnect | browser/workspace.spec.js, browser/resilience.spec.js |
+| #2, #7 iOS patient and administrator | Drop a WebKit connection and suspend the patient from an independent session. Verify that resume requires sign-in. | ios/CareplankTests/WorkspaceTests.swift, tests/ios-server.js |
+| #2, #7 Android patient and administrator | Remove emulator port forwarding, suspend the patient and check both offline and connected resume. | scripts/test-android.sh, android/recovery.js |
+| #2, #8 All six roles | Retry with Tab and Enter. The administrator returns to the overview. Five suspended roles must sign in again. | browser/session-recovery.spec.js |
 | #8 Public and signed-in visitors | Check keyboard focus, reduced motion, automated accessibility, caching and error pages | browser/compatibility.spec.js, integration.test.js |
 | #8 Operator | Create a new snapshot, refuse replacement and reopen the database | backup.test.js, integration.test.js |
 | #9 Multiple clients | Exercise five and ten clients, one contested slot, overload and recovery | npm run test:load |

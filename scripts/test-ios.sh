@@ -4,9 +4,9 @@ cd "$(dirname "$0")/.."
 mkdir -p runtime
 work="$(mktemp -d "$PWD/runtime/ios.XXXXXX")"
 export PORT=4310 HOST=127.0.0.1 APP_ORIGIN=http://127.0.0.1:4310
-export DATABASE_PATH="$work/test.sqlite" DEMO_MODE=true RECAPTCHA_MODE=local
+export DEMO_MODE=true RECAPTCHA_MODE=local
 unset RESEND_API_KEY RESEND_FROM_EMAIL
-node src/server.js >"$work/server.log" 2>&1 &
+node tests/ios-server.js >"$work/server.log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 for attempt in {1..30}; do
@@ -34,4 +34,20 @@ xcodebuild test -project Careplank.xcodeproj -scheme Careplank \
   -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Test.xcresult"
 xcrun xccov view --report "$work/Test.xcresult"
 xcrun xccov view --report --json "$work/Test.xcresult" > "$work/coverage.json"
+profile="$(find "$work/DerivedData/Build/ProfileData" -name Coverage.profdata -print -quit)"
+products="$work/DerivedData/Build/Products/Debug-iphonesimulator/Careplank.app"
+binary="$products/Careplank"
+if [[ -f "$products/Careplank.debug.dylib" ]]; then binary="$products/Careplank.debug.dylib"; fi
+xcrun llvm-cov export -summary-only -instr-profile="$profile" "$binary" > "$work/llvm.json"
+node - "$work/llvm.json" <<'NODE'
+const files = require(process.argv[2]).data.flatMap(entry => entry.files)
+  .filter(file => file.filename.includes('/Careplank/') && file.filename.endsWith('.swift'));
+if (!files.length) throw Error("Missing Swift application coverage");
+for (const {filename, summary} of files) {
+  const branches = summary.branches;
+  console.log(filename, branches?.count
+    ? `branches ${branches.covered}/${branches.count}`
+    : "No branch counters reported. Swift branch coverage is unverified.");
+}
+NODE
 echo "Simulator test evidence in $work"

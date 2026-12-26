@@ -21,9 +21,23 @@ This report records Careplank's local synthetic-data implementation and the actu
 
 ## Companion and recovery review
 
-The updated suite passed all 35 Playwright tests. Chromium, Firefox and WebKit
+The clean checkout at `47d2530` passed all 36 Playwright tests. Chromium, Firefox and WebKit
 each ran the phone checks for nine accounts across six roles. The coverage
-check still requires all browser and service worker branches to run.
+check measured 355 of 355 browser and service worker branches. An earlier
+Firefox run timed out during the attachment download. The clean rerun used
+the same timeout. Chromium also tested keyboard recovery after losing the
+network. The administrator regained access with Tab and Enter. The other
+five roles were suspended while offline and returned to sign-in on retry.
+Run `npx playwright test session-recovery.spec.js` to repeat that scenario.
+
+On the same checkout, `npm ci --ignore-scripts`, `npm run check`, `npm audit`
+and `npm run test:coverage` passed. All 50 Node tests passed with 100% measured
+server branch coverage. The local workload recorded 48 requests from five
+clients and 100 from ten. Their p95 latencies were 115.73 ms and 89.82 ms.
+Ten patients contested one slot. One succeeded and nine received HTTP 409.
+The separate k6 workspace run passed 548 checks across 289 requests with no
+HTTP failures. Latency was 22.67 ms at p95 and 44.57 ms at p99. These
+measurements cover synthetic data and do not establish production capacity.
 
 The [resume change](https://github.com/ahmershahdev/careplank/pull/29) asks the server for the private page again
 whenever a companion returns from the background. It uses GET so it cannot
@@ -38,13 +52,28 @@ Remove only the emulator's reverse mapping for port 4310 and resume the app.
 The offline page replaced the overview. Restore the mapping and tap **Try again**.
 The patient overview loaded again.
 
+The [Android recovery run](https://github.com/ahmershahdev/careplank/actions/runs/52021250863)
+passed on an API 35 emulator. Linux CI runs `bash scripts/test-android.sh` with the Android SDK and
+KVM. It builds a disposable test APK, boots an isolated API 35 emulator and
+uses an in-memory clinic. The recovery test backgrounds the app, removes
+port forwarding, starts an independent administrator session and suspends
+the patient. It checks the offline page and requires sign-in on the next
+connected resume. The generated signing key belongs only to this test run.
+
 The Android suite passed 12 tests and covered 136 of 136 Java branches.
 The device credential tests simulate confirmation, cancellation and a missing
-prompt. The [iOS run](https://github.com/ahmershahdev/careplank/actions/runs/52009934454) passed four hosted tests
-and one UI test. Xcode reported 100 of 178 Swift lines. A hosted test checks
-the nonpersistent data store, private GET requests and origin restrictions.
-An enrolled device, locked-screen notification previews and a revocation
-while the native workspace is offline still require direct verification.
+prompt. The [earlier iOS run](https://github.com/ahmershahdev/careplank/actions/runs/52018267634) passed five hosted tests
+and one UI test. Xcode reported 124 of 204 Swift lines. LLVM exported no
+Swift branch counters. The hosted test injected a navigation failure into
+the patient controller. A second nonpersistent WebKit session suspended the
+patient through the clinic form. The first controller kept its page hidden
+while revalidating and returned to sign-in. The test exercises the failure
+callback. The revised [simulator suite](https://github.com/ahmershahdev/careplank/actions/workflows/ios-simulator.yml)
+uses an isolated server that drops the marked WebKit request at the socket.
+It checks the HTTP-only session cookie, offline control and sign-in redirect
+after suspension. This covers one interrupted request. Enrolled credentials,
+physical network changes and locked-screen notification previews still need
+direct verification.
 
 In the browser, two isolated sessions reproduce a sharing change. A patient
 revokes the caregiver grant while the caregiver is offline. On reconnect the
