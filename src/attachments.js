@@ -1,3 +1,4 @@
+import { crc32 } from "node:zlib";
 import { createConnection } from "node:net";
 import { randomUUID } from "node:crypto";
 import { hash, now, Problem, requireValue } from "./store.js";
@@ -11,6 +12,85 @@ const mimeTypes = {
   ".txt": "text/plain",
 };
 const extension = (name) => name.slice(name.lastIndexOf(".")).toLowerCase();
+
+// Structural checks reject incomplete containers. Only a separate clean scan permits download.
+function validPng(bytes) {
+  if (
+    !bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  )
+    return false;
+  let pixels = false;
+  for (let offset = 8; offset + 12 <= bytes.length;) {
+    const length = bytes.readUInt32BE(offset);
+    const end = offset + length + 12;
+    if (
+      end > bytes.length ||
+      crc32(bytes.subarray(offset + 4, end - 4)) !== bytes.readUInt32BE(end - 4)
+    )
+      return false;
+    const tag = bytes.toString("latin1", offset + 4, offset + 8);
+    if (
+      offset === 8 &&
+      (tag !== "IHDR" ||
+        length !== 13 ||
+        !bytes.readUInt32BE(16) ||
+        !bytes.readUInt32BE(20))
+    )
+      return false;
+    if (tag === "IDAT" && length) pixels = true;
+    if (tag === "IEND") return pixels && !length && end === bytes.length;
+    offset = end;
+  }
+  return false;
+}
+
+function validJpeg(bytes) {
+  if (
+    bytes[0] !== 255 ||
+    bytes[1] !== 216 ||
+    bytes.at(-2) !== 255 ||
+    bytes.at(-1) !== 217
+  )
+    return false;
+  let frame = false;
+  for (let offset = 2; offset + 4 <= bytes.length;) {
+    if (bytes[offset++] !== 255) return false;
+    while (bytes[offset] === 255) offset++;
+    const marker = bytes[offset++];
+    if (offset + 2 > bytes.length) return false;
+    const length = bytes.readUInt16BE(offset);
+    if (length < 2 || offset + length > bytes.length - 2) return false;
+    if (marker >= 192 && marker <= 207 && ![196, 200, 204].includes(marker)) {
+      if (
+        length < 11 ||
+        !bytes.readUInt16BE(offset + 3) ||
+        !bytes.readUInt16BE(offset + 5)
+      )
+        return false;
+      frame = true;
+    }
+    if (marker === 218)
+      return frame && length >= 8 && offset + length < bytes.length - 2;
+    offset += length;
+  }
+  return false;
+}
+
+function validPdf(bytes) {
+  if (!/^%PDF-\d\.\d/.test(bytes.toString("latin1", 0, 8))) return false;
+  const trailer = /startxref\s+(\d{1,10})\s+%%EOF\s*$/.exec(
+    bytes.subarray(-1024).toString("latin1"),
+  );
+  if (!trailer) return false;
+  const offset = Number(trailer[1]);
+  if (offset < 8 || offset >= bytes.length) return false;
+  // PDFs can use a classic cross-reference table or a cross-reference stream.
+  const start = bytes.toString("latin1", offset, offset + 256);
+  return (
+    /^xref\s/.test(start) ||
+    (/^\d+\s+\d+\s+obj\b/.test(start) && /\/Type\s*\/XRef\b/.test(start))
+  );
+}
 
 export function validateAttachment(name, content, declaredType) {
   requireValue(
@@ -35,24 +115,9 @@ export function validateAttachment(name, content, declaredType) {
     "Choose a PDF, PNG, JPEG or UTF-8 text file.",
   );
   let valid = false;
-  if (ext === ".pdf")
-    valid =
-      content.subarray(0, 5).toString("ascii") === "%PDF-" &&
-      /%%EOF\s*$/.test(content.subarray(-1024).toString("latin1"));
-  else if (ext === ".png")
-    valid =
-      content.length >= 45 &&
-      content
-        .subarray(0, 8)
-        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
-      content.subarray(-8, -4).toString("ascii") === "IEND";
-  else if (ext === ".jpg" || ext === ".jpeg")
-    valid =
-      content.length >= 4 &&
-      content[0] === 255 &&
-      content[1] === 216 &&
-      content.at(-2) === 255 &&
-      content.at(-1) === 217;
+  if (ext === ".pdf") valid = validPdf(content);
+  else if (ext === ".png") valid = validPng(content);
+  else if (ext === ".jpg" || ext === ".jpeg") valid = validJpeg(content);
   else {
     try {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(content);
@@ -69,11 +134,17 @@ export function validateAttachment(name, content, declaredType) {
   return type;
 }
 
+export function scannerSettings(env = process.env) {
+  return {
+    host: env.CLAMAV_HOST || "127.0.0.1",
+    port: Number(env.CLAMAV_PORT || 43310),
+  };
+}
 export function scanWithClamAV(
   content,
   {
-    host = process.env.CLAMAV_HOST || "127.0.0.1",
-    port = Number(process.env.CLAMAV_PORT || 43310),
+    host = scannerSettings().host,
+    port = scannerSettings().port,
     timeout = 12000,
   } = {},
 ) {
