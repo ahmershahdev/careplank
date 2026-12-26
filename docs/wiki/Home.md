@@ -22,6 +22,8 @@ book a visit, then switch roles to see which details each person can access.
    [account setup guide](https://github.com/ahmershahdev/careplank/wiki/Local-setup#accounts)
    to retrieve the local email code.
 
+[Review open issues and the checks needed to close them](https://github.com/ahmershahdev/careplank/wiki/Roadmap#open-milestones)
+
 ## Engineering guide
 
 | Question | Page |
