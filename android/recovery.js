@@ -78,11 +78,13 @@ try {
   await suspendPatient();
   assert.equal(sessions(), 0);
   foreground();
-  const retry = await findControl(/Try again|text="Reconnect"/i, /Hello, Alex/i);
+  await findControl(/Offline \| Careplank|Try again|text="Reconnect"/i, /Hello, Alex/i);
+  adb("shell", "input", "keyevent", "KEYCODE_HOME");
+  await delay(1000);
   adb("reverse", port, port);
-  retry();
-  await findControl(/Welcome back|Explore the workspace/i, /Hello, Alex/i);
-  console.log("Android resumed offline without the private overview and recovered to a public page.");
+  foreground();
+  await findControl(/Welcome back|Sign in \| Careplank/i, /Hello, Alex/i);
+  console.log("Android resumed offline without the private overview and required sign-in after reconnect.");
 } finally {
   server.close();
   server.closeAllConnections();
