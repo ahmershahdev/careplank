@@ -182,14 +182,15 @@ test("clinician and administrator have scoped workspace tools", async ({
 });
 test("two independent browser sessions negotiate a local video call", async ({
   browser,
+  baseURL,
 }, testInfo) => {
   test.setTimeout(90_000);
   const patientContext = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     permissions: ["camera", "microphone"],
   });
   const clinicianContext = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     permissions: ["camera", "microphone"],
   });
   await installCoverage(patientContext);
@@ -204,8 +205,13 @@ test("two independent browser sessions negotiate a local video call", async ({
     await patient.getByRole("button", { name: "Confirm readiness" }).click();
     await clinician.getByRole("button", { name: "Confirm readiness" }).click();
     await clinician.getByRole("button", { name: "Start call" }).click();
-    await expect(clinician.locator("#media-status")).toContainText("Call started.", { timeout: 30000 });
-    await patient.getByRole("button", { name: "Connect to call" }).click({ timeout: 30000 });
+    await expect(clinician.locator("#media-status")).toContainText(
+      "Call started.",
+      { timeout: 30000 },
+    );
+    await patient
+      .getByRole("button", { name: "Connect to call" })
+      .click({ timeout: 30000 });
     await expect(clinician.locator("#remote-video")).toBeVisible({
       timeout: 15000,
     });

@@ -4,12 +4,13 @@ import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import instrument from "istanbul-lib-instrument";
 const { createInstrumenter } = instrument;
 
+const port = Number(process.env.PORT ?? 4173);
 let scannerUnavailable = true;
 const app = createApp({
   database: ":memory:",
   host: "127.0.0.1",
-  port: 4173,
-  origin: "http://127.0.0.1:4173",
+  port,
+  origin: `http://127.0.0.1:${port}`,
   demo: true,
   browserScript: createInstrumenter({
     coverageVariable: "__coverage__",
@@ -20,7 +21,10 @@ const app = createApp({
   captcha: captchaSettings({ RECAPTCHA_MODE: "off" }),
   attachmentScanner: async (bytes) => {
     const content = bytes.toString("utf8");
-    if (content === "Synthetic quarantine retry scenario" && scannerUnavailable) {
+    if (
+      content === "Synthetic quarantine retry scenario" &&
+      scannerUnavailable
+    ) {
       scannerUnavailable = false;
       throw new Error("Synthetic scanner outage");
     }
