@@ -295,6 +295,7 @@ export function createApp(options = {}) {
       if (value.reset <= current) limiters.delete(key);
     store.run("DELETE FROM sessions WHERE expires<=?", current);
     store.run("DELETE FROM email_challenges WHERE expires<=?", current);
+    store.run("DELETE FROM suspension_appeals WHERE NOT EXISTS (SELECT 1 FROM suspensions s WHERE s.user_id=suspension_appeals.user_id AND s.expires>?)", new Date(current).toISOString());
     store.run("DELETE FROM auth_limits WHERE expires<=?", current);
     store.run("DELETE FROM password_resets WHERE expires<=?", current);
     store.run("DELETE FROM invitations WHERE expires<=?", current);
@@ -894,6 +895,7 @@ export function createApp(options = {}) {
         }
         if (action === "verify-email") {
           throttle(`verify:${session.token}`, 12, 600_000);
+          const appeal = data.appeal === "review";
           verification.verify(session, data.code, (id) => {
             requireValue(
               store.run("DELETE FROM sessions WHERE token=?", session.token)
@@ -901,9 +903,23 @@ export function createApp(options = {}) {
               409,
               "This sign-in session has already been used.",
             );
+            if (appeal) {
+              requireValue(store.isSuspended(id), 409, "This suspension is no longer active. Sign in again.");
+              const created = store.run(
+                "INSERT INTO suspension_appeals(user_id, requested) VALUES(?,?) ON CONFLICT(user_id) DO NOTHING",
+                id, new Date().toISOString(),
+              );
+              if (created.changes) store.audit(id, "suspension.appeal", id);
+              return;
+            }
             createSession(res, id);
             store.audit(id, "session.email-verified", id);
           });
+          if (appeal) {
+            setCookie(res, "", 0);
+            render(req, res, nonce, 200, "Review requested", views.appealReceived());
+            return;
+          }
           redirect(res, "/app/overview");
           return;
         }
@@ -982,11 +998,6 @@ export function createApp(options = {}) {
               "Your session has expired.",
             );
             authLimit(`email:${chosen.id}`, 5, 3600_000);
-            requireValue(
-              !store.isSuspended(chosen.id),
-              403,
-              "This account is temporarily suspended. Contact support for assistance.",
-            );
             await verification.issue(session, chosen);
             setCookie(res, session.raw, 20 * 60);
             redirect(res, "/verify-email");

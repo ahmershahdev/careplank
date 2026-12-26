@@ -153,6 +153,10 @@ export function openStore(path) {
     CREATE INDEX IF NOT EXISTS notifications_inbox ON notifications(recipient,read_at,created);
     CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, clinic TEXT NOT NULL, name TEXT NOT NULL, UNIQUE(clinic,name));
     CREATE TABLE IF NOT EXISTS room_assignments (appointment_id TEXT PRIMARY KEY REFERENCES appointments(id), room_id TEXT NOT NULL REFERENCES rooms(id), starts TEXT NOT NULL, UNIQUE(room_id,starts));
+    CREATE TABLE IF NOT EXISTS suspension_appeals (
+      user_id TEXT PRIMARY KEY REFERENCES users(id),
+      requested TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS suspensions (user_id TEXT PRIMARY KEY REFERENCES users(id), actor TEXT NOT NULL REFERENCES users(id), reason TEXT NOT NULL, expires TEXT NOT NULL, created TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS auth_limits (bucket TEXT PRIMARY KEY, hits INTEGER NOT NULL, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS password_resets (user_id TEXT PRIMARY KEY REFERENCES credentials(user_id) ON DELETE CASCADE, session_token TEXT UNIQUE NOT NULL REFERENCES sessions(token) ON DELETE CASCADE, id TEXT UNIQUE NOT NULL, digest TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0);
@@ -1041,6 +1045,8 @@ export function openStore(path) {
             user.clinic,
           );
           requireValue(target, 403, "Account administration unavailable.");
+          run("DELETE FROM suspension_appeals WHERE user_id=?", id);
+          run("DELETE FROM email_challenges WHERE user_id=?", id);
           if (action === "suspend-account") {
             const days = Number(data.days);
             requireValue(
@@ -1058,7 +1064,6 @@ export function openStore(path) {
             );
             run("DELETE FROM sessions WHERE user_id=?", id);
             run("DELETE FROM password_resets WHERE user_id=?", id);
-            run("DELETE FROM email_challenges WHERE user_id=?", id);
           } else run("DELETE FROM suspensions WHERE user_id=?", id);
           break;
         }
