@@ -14,11 +14,11 @@ jobs:
         with:
           node-version: '22.24.0'
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm run test:coverage
       - run: npm audit --audit-level=high
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium firefox webkit
       - run: npm run test:e2e
       - run: npm run test:browser-coverage
       - run: npm run test:load
