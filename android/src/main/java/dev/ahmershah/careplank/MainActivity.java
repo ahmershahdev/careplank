@@ -27,7 +27,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.io.InputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -64,11 +64,8 @@ public final class MainActivity extends Activity {
         Button retry = new Button(this);retry.setText("Reconnect");retry.setOnClickListener(v -> web.loadUrl(ORIGIN+"/"));unavailable.addView(retry);
         unavailable.setVisibility(View.GONE);frame.addView(unavailable,new FrameLayout.LayoutParams(-1,-1));
         setContentView(frame);
-        frame.setOnApplyWindowInsetsListener((layout,insets)->{
-            if(Build.VERSION.SDK_INT>=30){android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime());layout.setPadding(bars.left,bars.top,bars.right,bars.bottom);}
-            else layout.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
-            return insets;
-        });
+        frame.setOnApplyWindowInsetsListener((layout, insets) ->
+                applyInsets(layout, insets, Build.VERSION.SDK_INT));
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
@@ -105,17 +102,35 @@ public final class MainActivity extends Activity {
             }
         });
         web.setDownloadListener((url,userAgent,disposition,mime,length)->{
-            Uri uri=Uri.parse(url);if(!isLocal(uri)||uri.getPath()==null||!(uri.getPath().startsWith("/app/attachment/")||uri.getPath().startsWith("/app/export/")||uri.getPath().equals("/app/export-account")))return;
+            Uri uri = Uri.parse(url);
+            String path = java.util.Objects.toString(uri.getPath(), "");
+            if (!isLocal(uri) || !(path.startsWith("/app/attachment/") ||
+                    path.startsWith("/app/export/") || path.equals("/app/export-account"))) return;
             downloadUrl=url;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.setType("application/octet-stream");save.addCategory(Intent.CATEGORY_OPENABLE);save.putExtra(Intent.EXTRA_TITLE,android.webkit.URLUtil.guessFileName(url,disposition,mime));startActivityForResult(save,SAVE);
         });
         if(!checkDeviceLock())web.loadUrl(ORIGIN+"/");
     }
+    static WindowInsets applyInsets(View layout, WindowInsets insets, int api) {
+        if (api >= 30) {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+            layout.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+        } else {
+            layout.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+        }
+        return insets;
+    }
+
     private boolean isLocal(Uri uri){return uri!=null&&"http".equals(uri.getScheme())&&"127.0.0.1".equals(uri.getHost())&&uri.getPort()==4310&&uri.getUserInfo()==null;}
     private boolean checkDeviceLock(){
-        KeyguardManager keyguard=(KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+        return promptIfSecure((KeyguardManager) getSystemService(KEYGUARD_SERVICE));
+    }
+
+    boolean promptIfSecure(KeyguardManager keyguard) {
         if(keyguard!=null&&keyguard.isDeviceSecure()){
             Intent intent=keyguard.createConfirmDeviceCredentialIntent("Unlock Careplank","Confirm your device credentials to open the workspace.");
-            if(intent!=null){checkingLock=true;web.setVisibility(View.INVISIBLE);startActivityForResult(intent,LOCK);return true;}
+            if (intent == null) { finish(); return true; }
+            checkingLock=true;web.setVisibility(View.INVISIBLE);startActivityForResult(intent,LOCK);return true;
         }
         return false;
     }
@@ -125,20 +140,63 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(request==LOCK){checkingLock=false;if(result==RESULT_OK){web.setVisibility(View.VISIBLE);if(web.getUrl()==null)web.loadUrl(ORIGIN+"/");else web.reload();}else finish();}
         else if(request==CHOOSE&&fileCallback!=null){fileCallback.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);fileCallback=null;}
-        else if(request==SAVE&&result==RESULT_OK&&data!=null&&data.getData()!=null&&downloadUrl!=null){Uri target=data.getData();String url=downloadUrl;downloadUrl=null;saveFile(url,target);}
+        else if (request == SAVE) {
+            String url = downloadUrl;
+            downloadUrl = null;
+            if (result == RESULT_OK && data != null && data.getData() != null && url != null) {
+                saveFile(url, data.getData());
+            }
+        }
     }
-    private void saveFile(String url,Uri target){new Thread(()->{
-        HttpURLConnection connection=null;
-        try{
-            connection=(HttpURLConnection)new URL(url).openConnection();connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(10000);connection.setReadTimeout(10000);connection.setRequestProperty("Cookie",CookieManager.getInstance().getCookie(url));
-            if(connection.getResponseCode()!=200)throw new IllegalStateException("Unauthorized download");
-            int length=connection.getContentLength();if(length<0||length>2*1024*1024)throw new IllegalStateException("Invalid file size");
-            try(InputStream input=connection.getInputStream();OutputStream output=getContentResolver().openOutputStream(target)){if(output==null)throw new IllegalStateException("No destination");byte[] buffer=new byte[8192];int count,total=0;while((count=input.read(buffer))!=-1){total+=count;if(total>2*1024*1024)throw new IllegalStateException("File too large");output.write(buffer,0,count);}}
-            runOnUiThread(()->android.widget.Toast.makeText(this,"Document saved",android.widget.Toast.LENGTH_SHORT).show());
-        }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Secure download failed",android.widget.Toast.LENGTH_SHORT).show());}finally{if(connection!=null)connection.disconnect();}
-    }).start();}
+
+    static byte[] readDocument(HttpURLConnection connection) throws IOException {
+        if (connection.getResponseCode() != 200) throw new IOException("Unauthorized download");
+        int length = connection.getContentLength();
+        if (length < 0 || length > 2 * 1024 * 1024) throw new IOException("Invalid file size");
+        byte[] document = new byte[length];
+        try (java.io.DataInputStream input = new java.io.DataInputStream(connection.getInputStream())) {
+            input.readFully(document);
+            if (input.read() != -1) throw new IOException("Unexpected document data");
+        }
+        return document;
+    }
+
+    static void writeDocument(OutputStream destination, byte[] document) throws IOException {
+        if (destination == null) throw new IOException("No destination");
+        try (OutputStream output = destination) {
+            output.write(document);
+        }
+    }
+
+    private void saveFile(String url, Uri target) {
+        new Thread(() -> {
+            try {
+                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+                byte[] document;
+                try {
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setConnectTimeout(10000);
+                    connection.setReadTimeout(10000);
+                    connection.setRequestProperty("Cookie", CookieManager.getInstance().getCookie(url));
+                    document = readDocument(connection);
+                } finally {
+                    connection.disconnect();
+                }
+                writeDocument(getContentResolver().openOutputStream(target), document);
+                notifyUser("Document saved");
+            } catch (Exception error) {
+                notifyUser("Secure download failed");
+            }
+        }).start();
+    }
+
+    private void notifyUser(String message) {
+        runOnUiThread(() -> android.widget.Toast.makeText(this, message,
+                android.widget.Toast.LENGTH_SHORT).show());
+    }
+
     @Override protected void onPause(){super.onPause();if(!checkingLock){backgroundTime=SystemClock.elapsedRealtime();web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))",null);web.onPause();CookieManager.getInstance().flush();}}
-    @Override protected void onResume(){super.onResume();if(web==null)return;web.onResume();if(!checkingLock&&backgroundTime>0&&SystemClock.elapsedRealtime()-backgroundTime>60000)checkDeviceLock();backgroundTime=0;}
+    @Override protected void onResume(){super.onResume();web.onResume();if(!checkingLock&&backgroundTime>0&&SystemClock.elapsedRealtime()-backgroundTime>60000)checkDeviceLock();backgroundTime=0;}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
     @Override protected void onDestroy(){if(mediaRequest!=null)mediaRequest.deny();if(fileCallback!=null)fileCallback.onReceiveValue(null);web.destroy();super.onDestroy();}
 }
