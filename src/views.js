@@ -329,7 +329,12 @@ export function login(
   return `<div class="login-page">${authAside}<main id="main" class="login-main"><a class="text-link auth-back" href="/">← Home</a><h1>${accountMode ? "Welcome back." : "Choose your workspace."}</h1><p class="muted">${accountMode ? "Sign in with your account. We’ll send a one-time verification code." : "Choose a synthetic role to explore Careplank."}</p>${reset ? '<p class="notice" role="status">Password updated. Sign in with your new password.</p>' : ""}${authError(error)}${content}${enabled ? `<p class="auth-switch">${accountMode ? "Exploring Careplank?" : "Have an account?"} <a href="${accountMode ? "/demo" : "/login"}">${accountMode ? "Open demo workspace" : "Sign in with email"}</a></p>` : ""}${accountMode ? `<p class="auth-switch">Have a clinic invitation? <a href="/signup">Sign up</a></p>` : ""}${authFooter}</main></div>`;
 }
 export function appealReceived() {
-  return `<main id="main" class="login-main verify-main"><h1>Review requested</h1><p>Your clinic administrator can now review your suspension. Your account remains signed out.</p><a class="text-link" href="/login">Return to sign in</a></main>`;
+  return `<div class="login-page">${authAside}<main id="main" class="login-main verify-main">
+    <div class="verification-icon">${icon("check", 30)}</div>
+    <h1>Review requested</h1>
+    <p class="muted">Your clinic administrator can now review your suspension. Your account remains signed out.</p>
+    <a class="button primary" href="/login">Return to sign in</a>
+    ${authFooter}</main></div>`;
 }
 
 export function verifyEmail(csrf, pending, resent = false, error = "") {
