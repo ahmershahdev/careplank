@@ -390,7 +390,10 @@ if (themeButton) {
     );
   });
   themeButton.addEventListener("lostpointercapture", (event) => {
-    if (pull?.id === event.pointerId) release(false);
+    if (pull?.id === event.pointerId) {
+      ignoreClick = true;
+      release(false);
+    }
   });
   themeButton.addEventListener("click", (event) => {
     if (!ignoreClick || !event.detail) release(true);
