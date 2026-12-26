@@ -27,6 +27,9 @@ targets:
         NSFaceIDUsageDescription: Device authentication protects your local care workspace.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            "127.0.0.1":
+              NSExceptionAllowsInsecureHTTPLoads: true
   CareplankTests:
     type: bundle.unit-test
     platform: iOS

@@ -18,7 +18,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 /// Local-only companion. Cookies and page data remain in a nonpersistent WebKit store.
 final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UIDocumentPickerDelegate {
     private let origin = URL(string: "http://127.0.0.1:4310/")!
-    private lazy var web: WKWebView = {
+    private(set) lazy var web: WKWebView = {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
@@ -104,7 +104,12 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         if response?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true { decisionHandler(.download) }
         else { decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel) }
     }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { web.isHidden = true; offline.isHidden = false }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if (error as NSError).code != NSURLErrorCancelled {
+            web.isHidden = true
+            offline.isHidden = false
+        }
+    }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { web.isHidden = false; offline.isHidden = true }
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(origin.host == "127.0.0.1" && origin.port == 4310 && origin.`protocol` == "http" && frame.isMainFrame ? .prompt : .deny)
