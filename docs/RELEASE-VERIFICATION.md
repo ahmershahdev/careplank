@@ -16,7 +16,7 @@ This report records Careplank's local synthetic-data implementation and the actu
 | M6 | Clinic operations, room assignments, service requests, consent review, account suspension/reinstatement, clinic-scoped audit and notification retention. |
 | M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Device installation, native push and iOS execution remain unverified. |
 | M8 | Responsive hospital interface, accessibility checks, SEO, caching, file quarantine and recovery, input and abuse tests. Healthcare production certification remains outside the synthetic environment. |
-| M9 | Automated unit/domain/integration, browser E2E, concurrent booking barriers, five/ten distinct clients, overload and recovery, two-minute controlled soak and historical ClamAV recovery evidence. The full first-party 100% branch coverage gate and native device scenarios remain outstanding. |
+| M9 | Automated unit/domain/integration, browser E2E, concurrent booking barriers, five/ten distinct clients, overload and recovery, two-minute controlled soak and verified ClamAV recovery. The full first-party 100% branch coverage gate and native device scenarios remain outstanding. |
 | M10 | Local Docker, Android signed APK, refreshed documentation, measured reports and screenshots. Hosted deployment is excluded. A public release/tag requires a committed, reviewed source tree. |
 
 ## Testing phase matrix
@@ -42,7 +42,7 @@ See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/re
 
 All 13 browser tests passed in one run across Chromium, Firefox and WebKit. They cover the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **79.29% lines, 67.71% branches, 76.63% statements and 71.87% functions**.
 
-A clean staged install on Node.js 22.24.0 passed syntax checks and 32 Node tests. The dependency audit reported zero known npm vulnerabilities and generated a CycloneDX SBOM. The earlier Docker and ClamAV results below are historical. Docker Desktop failed to start during this verification, so the current container build, signature refresh, restart and scanner recovery remain unverified.
+A clean staged install on Node.js 22.24.0 passed syntax checks and 32 Node tests. The dependency audit reported zero known npm vulnerabilities and generated a CycloneDX SBOM. Docker Desktop started on retry. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
 
 The final server coverage run executed 32 tests with zero failures or skips. First-party server coverage was **98.23% lines, 92.86% branches and 95.87% functions**. The 100% branch requirement is still open.
 
@@ -67,6 +67,19 @@ The in-process HTTP harness used a separate SQLite database for each scenario. T
 | Two-minute soak | 198 | 192 HTTP 200, 6 redirects | 129.92 ms |
 
 The Android debug APK was built locally and verified with APK Signature Scheme v3. The earlier source scan is retained as historical evidence. The workload was a custom Node HTTP harness exercising synthetic local users. Original roadmap k6, native E2E, native runtime coverage, accessibility on actual mobile devices, and provisioned third-party services remain unverified. The native companions use WebView/WKWebView and the server uses SQLite instead of the originally proposed React Native/PostgreSQL/Redis stack. The local implementation reflects that architecture decision.
+
+### Container workload
+
+The [container measurements](evidence/container-workload.json) come from the review image built at `07fa7ce`. The workload ran inside the image on loopback with synthetic in-memory data. It used the same Node harness as the local run. This test measures the server inside a container. The separate Compose test exercised real scanner and persistent storage integration.
+
+Run these commands from the repository root in PowerShell after building the Compose image.
+
+```powershell
+docker compose build careplank
+docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --memory 512m -e HOST=127.0.0.1 --mount "type=bind,source=$PWD/scripts/workload.js,target=/app/scripts/workload.js,readonly" careplank:local node scripts/workload.js
+```
+
+The five-client run recorded a p95 of 2,087 ms during container startup. The ten-client run recorded 403 ms. These short, sequential runs include warm-up and concurrent scanner activity, so they do not establish a throughput limit or production latency target. The contested slot yielded a single successful allocation and nine conflicts.
 
 ### Historical container verification
 

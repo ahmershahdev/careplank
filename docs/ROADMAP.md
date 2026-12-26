@@ -2,7 +2,7 @@
 
 All ten milestones are planned and tracked. Incrementally implement, test and verify each workstream. Dates remain open until estimated. Each milestone has one tracking issue with two detailed workstreams and explicit acceptance checks.
 
-Hosted deployment is excluded from the current delivery. See [local release verification](RELEASE-VERIFICATION.md) for the actual implementation and gate status across these milestones, including the native companion architecture and outstanding container verification.
+Hosted deployment is excluded from the current delivery. See [local release verification](RELEASE-VERIFICATION.md) for the actual implementation and gate status across these milestones, including the native companion architecture and local Docker verification.
 
 ## M1 - Product research, domain architecture and delivery foundation
 
