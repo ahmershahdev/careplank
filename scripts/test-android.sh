@@ -15,9 +15,11 @@ trap 'kill "$device" 2>/dev/null || true' EXIT
 src=android/src/main
 platform="$ANDROID_HOME/platforms/android-35/android.jar"
 aapt2 compile --dir "$src/res" -o "$work/resources.zip"
-aapt2 link -o "$work/app.apk" --manifest "$src/AndroidManifest.xml" -I "$platform" \
+sed '/<\/manifest>/i\    <instrumentation android:name=".RecoveryTest" android:targetPackage="dev.ahmershah.careplank" />' \
+  "$src/AndroidManifest.xml" > "$work/AndroidManifest.xml"
+aapt2 link -o "$work/app.apk" --manifest "$work/AndroidManifest.xml" -I "$platform" \
   --java "$work/generated" --min-sdk-version 28 --target-sdk-version 35 "$work/resources.zip"
-find "$src/java" "$work/generated" -name '*.java' -print0 | xargs -0 javac --release 8 -classpath "$platform" -d "$work/classes"
+find "$src/java" android/src/androidTest "$work/generated" -name '*.java' -print0 | xargs -0 javac --release 8 -classpath "$platform" -d "$work/classes"
 jar cf "$work/classes.jar" -C "$work/classes" .
 d8 --lib "$platform" --min-api 28 --output "$work/dex" "$work/classes.jar"
 jar uf "$work/app.apk" -C "$work/dex" classes.dex

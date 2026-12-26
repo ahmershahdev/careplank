@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { join, isAbsolute } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -14,30 +15,6 @@ assert.ok(sdk && isAbsolute(sdk), "Set ANDROID_HOME to the installed SDK");
 const adbPath = join(sdk, "platform-tools", "adb");
 const adb = (...args) => execFileSync(adbPath, args, { encoding: "utf8", timeout: 20000 });
 const foreground = () => adb("shell", "am", "start", "-W", "-n", activity);
-
-async function findControl(pattern, forbidden, previous) {
-  let labels = [];
-  for (let attempt = 0; attempt < 15; attempt++) {
-    await delay(800);
-    const file = "/sdcard/recovery.xml";
-    if (!adb("shell", "uiautomator", "dump", file).includes("dumped to")) continue;
-    const tree = adb("exec-out", "cat", file);
-    labels = [...tree.matchAll(/(?:text|content-desc)="([^"]+)"/g)].map(match => match[1]);
-    if (forbidden && forbidden.test(tree)) throw Error("Private overview remained visible");
-    let retry;
-    for (const [node] of tree.matchAll(/<node [^>]+>/g)) {
-      if (!pattern.test(node) && !previous?.test(node)) continue;
-      const [left, top, right, bottom] = node.match(/bounds="([^"]+)"/)[1].match(/\d+/g).map(Number);
-      if (right > left && bottom > top) {
-        const tap = () => adb("shell", "input", "tap", String((left + right) >> 1), String((top + bottom) >> 1));
-        if (pattern.test(node)) return tap;
-        retry = tap;
-      }
-    }
-    if (attempt > 0 && retry) retry();
-  }
-  throw Error(`Missing Android control ${pattern}. Synthetic labels: ${labels.slice(0, 15).join(", ")}`);
-}
 
 async function suspendPatient() {
   const admin = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin } });
@@ -61,30 +38,40 @@ async function suspendPatient() {
 
 const { server, store } = createApp({ host: "127.0.0.1", port: 4310, origin, demo: true, database: ":memory:" });
 const sessions = () => store.get("SELECT count(*) AS n FROM sessions WHERE user_id='patient'").n;
+async function resume(connected) {
+  adb("shell", "input", "keyevent", "KEYCODE_HOME");
+  await delay(1000);
+  if (connected) {
+    adb("reverse", port, port);
+  } else {
+    assert.equal(sessions(), 1);
+    adb("reverse", "--remove", port);
+    server.closeAllConnections();
+    await suspendPatient();
+    assert.equal(sessions(), 0);
+  }
+  foreground();
+}
+
 server.listen(4310, "127.0.0.1");
 await once(server, "listening");
 try {
   adb("reverse", port, port);
-  foreground();
-  const explore = /Explore the workspace/i;
-  const patient = /Alex Morgan|(?:text|content-desc)="Patient"/i;
-  (await findControl(explore))();
-  (await findControl(patient, null, explore))();
-  await findControl(/Hello, Alex/i, null, patient);
-  assert.equal(sessions(), 1);
-  adb("shell", "input", "keyevent", "KEYCODE_HOME");
-  adb("reverse", "--remove", port);
-  server.closeAllConnections();
-  await suspendPatient();
-  assert.equal(sessions(), 0);
-  foreground();
-  await findControl(/Offline \| Careplank|Try again|text="Reconnect"/i, /Hello, Alex/i);
-  adb("shell", "input", "keyevent", "KEYCODE_HOME");
-  await delay(1000);
-  adb("reverse", port, port);
-  foreground();
-  await findControl(/Welcome back|Sign in \| Careplank/i, /Hello, Alex/i);
-  console.log("Android resumed offline without the private overview and required sign-in after reconnect.");
+  const runner = spawn(adbPath, [
+    "shell", "am", "instrument", "-w", "-r", "dev.ahmershah.careplank/.RecoveryTest",
+  ], { timeout: 260000, stdio: ["ignore", "pipe", "inherit"] });
+  const completed = once(runner, "close");
+  const phases = [];
+  for await (const line of createInterface({ input: runner.stdout })) {
+    console.log(line);
+    const phase = line.match(/^INSTRUMENTATION_STATUS: phase=(.+)$/)?.[1];
+    if (!phase) continue;
+    phases.push(phase);
+    if (phase === "signed-in") await resume(false);
+    if (phase === "offline") await resume(true);
+  }
+  assert.equal((await completed)[0], 0);
+  assert.deepEqual(phases, ["home", "demo", "signed-in", "offline", "signed-out"]);
 } finally {
   server.close();
   server.closeAllConnections();

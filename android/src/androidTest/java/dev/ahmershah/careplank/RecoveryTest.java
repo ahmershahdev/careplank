@@ -1,0 +1,78 @@
+package dev.ahmershah.careplank;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+public final class RecoveryTest extends Instrumentation {
+    private WebView web;
+
+    @Override public void onCreate(Bundle arguments) {
+        super.onCreate(arguments);
+        start();
+    }
+
+    private WebView findWeb(View view) {
+        if (view instanceof WebView) return (WebView) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                WebView child = findWeb(group.getChildAt(i));
+                if (child != null) return child;
+            }
+        }
+        return null;
+    }
+
+    private void awaitPage(String condition, String action, String phase) throws InterruptedException {
+        long deadline = SystemClock.elapsedRealtime() + 45000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            ArrayBlockingQueue<String> result = new ArrayBlockingQueue<>(1);
+            runOnMainSync(() -> {
+                if (!web.isShown() || !web.hasWindowFocus()) {
+                    result.offer("false");
+                    return;
+                }
+                web.evaluateJavascript("(() => { if (!(" + condition + ")) return false; "
+                        + action + "; return true; })()", result::offer);
+            });
+            if ("true".equals(result.poll(3, TimeUnit.SECONDS))) {
+                Bundle report = new Bundle();
+                report.putString("phase", phase);
+                sendStatus(1, report);
+                return;
+            }
+            SystemClock.sleep(250);
+        }
+        throw new AssertionError("Timed out waiting for " + phase);
+    }
+
+    @Override public void onStart() {
+        Intent intent = new Intent(getTargetContext(), MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity activity = startActivitySync(intent);
+        runOnMainSync(() -> web = findWeb(activity.getWindow().getDecorView()));
+        try {
+            awaitPage("document.querySelector('a.explore')", "document.querySelector('a.explore').click()", "home");
+            String patient = "document.querySelector('input[name=id][value=patient]')";
+            awaitPage(patient, patient + ".form.querySelector('button').click()", "demo");
+            awaitPage("location.pathname === '/app/overview' && navigator.serviceWorker.controller "
+                    + "&& document.body.innerText.includes('Hello, Alex')", "", "signed-in");
+            awaitPage("document.title === 'Offline | Careplank' && !document.body.innerText.includes('Alex')",
+                    "", "offline");
+            awaitPage("location.pathname === '/login' && document.querySelector('#account-password')",
+                    "", "signed-out");
+            finish(Activity.RESULT_OK, new Bundle());
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            finish(Activity.RESULT_CANCELED, new Bundle());
+        }
+    }
+}
