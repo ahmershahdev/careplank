@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:0011b994-c027-4edf-be8d-3c5bed81d748",
+  "serialNumber": "urn:uuid:7faccc4b-3044-40b8-9638-f6d124583b8c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-26T13:21:06.788Z",
+    "timestamp": "2026-12-26T15:23:24.768Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -21,7 +21,7 @@
     "component": {
       "bom-ref": "careplank@0.1.0",
       "type": "library",
-      "name": "release-stage-1798290969710",
+      "name": "release-stage-1798298500472",
       "version": "0.1.0",
       "scope": "required",
       "purl": "pkg:npm/careplank@0.1.0",
@@ -2584,12 +2584,60 @@
           }
         }
       ]
+    },
+    {
+      "bom-ref": "zxcvbn@4.4.2",
+      "type": "library",
+      "name": "zxcvbn",
+      "version": "4.4.2",
+      "scope": "required",
+      "author": "Dan Wheeler",
+      "description": "realistic password strength estimation",
+      "purl": "pkg:npm/zxcvbn@4.4.2",
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/zxcvbn"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/zxcvbn/-/zxcvbn-4.4.2.tgz"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/dropbox/zxcvbn.git"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/dropbox/zxcvbn#readme"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/dropbox/zxcvbn/issues"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "06ad01fa2c53fc33321bc9205f6c56708e6352f0b0aab3314856a6ee6d2501fefc9dfd3886fea5342b322d8772613ac254ca8d0d8ff6d3a2bb784c5809e4b251"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
     }
   ],
   "dependencies": [
     {
       "ref": "careplank@0.1.0",
       "dependsOn": [
+        "zxcvbn@4.4.2",
         "@axe-core/playwright@4.14.1",
         "@fontsource-variable/manrope@5.3.2",
         "@playwright/test@1.66.1",
@@ -2891,6 +2939,10 @@
     },
     {
       "ref": "yallist@3.1.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "zxcvbn@4.4.2",
       "dependsOn": []
     }
   ]

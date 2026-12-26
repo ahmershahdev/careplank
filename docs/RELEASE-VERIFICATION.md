@@ -9,12 +9,12 @@ This report records Careplank's local synthetic-data implementation and the actu
 | Milestone | Local evidence and scope |
 |---|---|
 | M1 | Role journeys, original visual system, architecture, synthetic fixtures, pinned Node and container images, documented development and security boundaries. |
-| M2 | Salted scrypt, single-use email verification, account invitations, CSRF and nonce CSP, authorization, account suspension and session revocation, audit chain, ClamAV quarantine. Live third-party email and CAPTCHA credentials remain unavailable. |
+| M2 | Salted scrypt, signed single-use email verification, password recovery, invitation resends, CSRF and nonce CSP, authorization, account suspension and session revocation, audit chain, ClamAV quarantine. Live third-party email and CAPTCHA credentials remain unavailable. |
 | M3 | Directory, scheduling, reschedule/cancel, waitlists, transactional slot conflicts, clinic-room scheduling, in-app reminders and consent grants. |
 | M4 | Participant-scoped messaging, read state, scanned attachments, generic notifications, peer-to-peer local consultation and readiness lifecycle. |
 | M5 | Record creation and durable revisions, scanned attachments, clinician follow-ups, time-limited caregiver access, authorized document and patient account export. |
 | M6 | Clinic operations, room assignments, service requests, consent review, account suspension/reinstatement, clinic-scoped audit and notification retention. |
-| M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Device installation, native push and iOS execution remain unverified. |
+| M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Android emulator installation and navigation passed. Physical devices, native push and iOS execution remain unverified. |
 | M8 | Responsive hospital interface, accessibility checks, SEO, caching, file quarantine and recovery, input and abuse tests. Healthcare production certification remains outside the synthetic environment. |
 | M9 | Automated unit/domain/integration, browser E2E, concurrent booking barriers, five/ten distinct clients, overload and recovery, two-minute controlled soak and verified ClamAV recovery. The full first-party 100% branch coverage gate and native device scenarios remain outstanding. |
 | M10 | Local Docker, Android signed APK, refreshed documentation, measured reports and screenshots. Hosted deployment is excluded. A public release/tag requires a committed, reviewed source tree. |
@@ -34,39 +34,41 @@ This report records Careplank's local synthetic-data implementation and the actu
 | Snapshot / data integrity | `npm test` — consistent SQLite snapshot and restart verification |
 | Dependency, secret and container checks | `npm audit`; `npm run test:security` — locally scanned source and image; no secrets or source uploaded to a scanner service |
 | Clean working-tree release | `npm run test:release` — clean staged copy, install, syntax, HTTP/domain suite, dependency audit and CycloneDX SBOM |
-| Native runtime | Signed Android APK verified with `apksigner`; no attached Android device/emulator. iOS source requires macOS/Xcode. Native execution and native branch coverage are open gates. |
+| Native runtime | Signed Android APK verified with `apksigner`; Android 11 (API 30) emulator smoke test passed. iOS requires macOS/Xcode. Physical device execution and native branch coverage remain open. |
 
 See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/reports/` for machine-local generated evidence. No code, patient data, credentials or artifacts are deployed externally by these commands.
 
 ## Measured local results
 
-All 13 browser tests passed in one run across Chromium, Firefox and WebKit. They cover the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **79.29% lines, 67.71% branches, 76.63% statements and 71.87% functions**.
+All 16 workspace and compatibility tests passed across Chromium, Firefox and WebKit. An additional Chromium test exercised a simulated v3 low score, compact v2 fallback and required checkbox. They cover invitation signup, password recovery, email sign-in, the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **81.74% lines, 71.63% branches, 78.43% statements and 74.11% functions**.
 
-A clean staged install on Node.js 22.24.0 passed syntax checks and 32 Node tests. The dependency audit reported zero known npm vulnerabilities and generated a CycloneDX SBOM. Docker Desktop started on retry. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
+A clean staged install on Node.js 22.24.0 passed syntax checks and 49 Node tests. The npm audit reported zero known vulnerabilities and the clean build generated a CycloneDX SBOM. The earlier Docker verification used the pre-recovery build. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
 
-The final server coverage run executed 32 tests with zero failures or skips. First-party server coverage was **98.23% lines, 92.86% branches and 95.87% functions**. The 100% branch requirement is still open.
+The final server coverage run executed 49 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.70% functions**. Browser and native branch coverage remain open.
 
 | Module | Line coverage | Branch coverage |
 |---|---:|---:|
-| Backup command | 100.00% | 50.00% |
-| Attachments | 97.76% | 90.67% |
-| Authentication | 100% | 93.75% |
-| Invitations | 85.81% | 90.00% |
-| HTTP server | 98.09% | 87.34% |
-| SQLite domain store | 99.04% | 99.50% |
-| Views | 98.91% | 94.51% |
+| Backup command | 100% | 100% |
+| Attachments | 100% | 100% |
+| Authentication | 100% | 100% |
+| Signed codes | 100% | 100% |
+| Invitations | 100% | 100% |
+| Password recovery | 100% | 100% |
+| HTTP server | 99.68% | 100% |
+| SQLite domain store | 100% | 100% |
+| Views | 100% | 100% |
 
-The in-process HTTP harness used a separate SQLite database for each scenario. The local workload run returned the following results. The overload response is an intentional rate-limit rejection, and the subsequent recovery request returned HTTP 200.
+The in-process HTTP harness used a separate SQLite database for each scenario. The local workload ran alongside other tests on the same machine. These latencies include resource contention. The overload response is an intentional rate-limit rejection, and the subsequent recovery request returned HTTP 200.
 
 | Scenario | Requests | Result | p95 |
 |---|---:|---|---:|
-| Five independent role clients | 48 | 43 HTTP 200, 5 redirects | 97.34 ms |
-| Ten independent role clients | 100 | 90 HTTP 200, 10 redirects | 52.86 ms |
-| Ten-patient booking barrier | 40 | 20 HTTP 200, 11 redirects, 9 conflicts | 66.80 ms |
-| Spike and recovery | 311 | 241 HTTP 200, 70 HTTP 429 | 196.02 ms |
-| Two-minute soak | 198 | 192 HTTP 200, 6 redirects | 129.92 ms |
+| Five independent role clients | 48 | 43 HTTP 200, 5 redirects | 218.53 ms |
+| Ten independent role clients | 100 | 90 HTTP 200, 10 redirects | 135.30 ms |
+| Ten-patient booking barrier | 40 | 20 HTTP 200, 11 redirects, 9 conflicts | 233.52 ms |
+| Spike and recovery | 311 | 241 HTTP 200, 70 HTTP 429 | 1024.08 ms |
+| Two-minute soak | 192 | 186 HTTP 200, 6 redirects | 334.27 ms |
 
-The Android debug APK was built locally and verified with APK Signature Scheme v3. The earlier source scan is retained as historical evidence. The workload was a custom Node HTTP harness exercising synthetic local users. Original roadmap k6, native E2E, native runtime coverage, accessibility on actual mobile devices, and provisioned third-party services remain unverified. The native companions use WebView/WKWebView and the server uses SQLite instead of the originally proposed React Native/PostgreSQL/Redis stack. The local implementation reflects that architecture decision.
+The Android debug APK was built locally and verified with APK Signature Scheme v3. The emulator ran Android 11 x86_64 with WebView 83 at 720 × 1440. After `adb reverse tcp:4310 tcp:4310`, the installed app opened the local home page. Accessibility bounds confirmed that the older WebView loaded the fallback stylesheet. Switching to dark mode, opening Sign in, pressing Back, and backgrounding and resuming worked. Removing port forwarding and restarting showed the offline fallback. Restoring forwarding and tapping Try again opened Sign in. These checks used the UI accessibility tree. They did not exercise device credentials, camera, microphone, or physical hardware. The workload was a custom Node HTTP harness exercising synthetic local users. Original roadmap k6, native E2E, native runtime coverage, accessibility on actual mobile devices, and provisioned third-party services remain unverified. The native companions use WebView/WKWebView and the server uses SQLite instead of the originally proposed React Native/PostgreSQL/Redis stack. The local implementation reflects that architecture decision.
 
 ### Container workload
 
