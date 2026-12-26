@@ -223,6 +223,23 @@ public class MainActivityTest {
         assertEquals(Boolean.FALSE, request.result);
     }
 
+    @Test public void resumeRechecksPrivatePagesAndPreservesPublicForms() {
+        web.loadUrl(HOME + "login");
+        controller.pause();
+        assertEquals(View.INVISIBLE, web.getVisibility());
+        navigation.onPageFinished(web, HOME + "login");
+        assertEquals(View.INVISIBLE, web.getVisibility());
+        controller.resume();
+        assertEquals(View.VISIBLE, web.getVisibility());
+        String records = HOME + "app/records";
+        web.loadUrl(records);
+        controller.pause().resume();
+        assertEquals(records, web.getUrl());
+        assertEquals(View.INVISIBLE, web.getVisibility());
+        navigation.onPageFinished(web, HOME + "login");
+        assertEquals(View.VISIBLE, web.getVisibility());
+    }
+
     @Test public void windowInsetsAndLongResume() {
         android.view.WindowInsets insets = new android.view.WindowInsets(new android.graphics.Rect(1,2,3,4));
         assertSame(insets, MainActivity.applyInsets(web, insets, 28));
@@ -262,9 +279,18 @@ public class MainActivityTest {
             WebView hidden = (WebView) ((ViewGroup) root.getChildAt(0)).getChildAt(0);
             assertEquals(View.INVISIBLE, hidden.getVisibility());
             other.pause().resume();
+            hidden.getWebViewClient().onPageFinished(hidden, HOME);
+            assertEquals(View.INVISIBLE, hidden.getVisibility());
             locked.onActivityResult(1, Activity.RESULT_OK, null);
             assertEquals(View.VISIBLE, hidden.getVisibility());
             assertEquals(HOME, hidden.getUrl());
+            hidden.loadUrl(HOME + "app/overview");
+            other.pause();
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(65));
+            other.resume();
+            assertEquals(View.INVISIBLE, hidden.getVisibility());
+            locked.onActivityResult(1, Activity.RESULT_CANCELED, null);
+            assertTrue(locked.isFinishing());
         } finally {
             DeviceLock.available = false;
         }

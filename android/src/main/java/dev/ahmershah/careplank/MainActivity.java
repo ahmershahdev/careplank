@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
     private PermissionRequest mediaRequest;
     private ValueCallback<Uri[]> fileCallback;
     private String downloadUrl;
-    private long backgroundTime;
+    private long backgroundTime = -1;
     private boolean checkingLock, failed;
 
     @Override public void onCreate(Bundle state) {
@@ -82,7 +82,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){failed=false;unavailable.setVisibility(View.GONE);}
             @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){if(req.isForMainFrame()){failed=true;unavailable.setVisibility(View.VISIBLE);}}
-            @Override public void onPageFinished(WebView view,String url){if(!failed)unavailable.setVisibility(View.GONE);}
+            @Override public void onPageFinished(WebView view,String url){if(!failed){unavailable.setVisibility(View.GONE);if(backgroundTime<0&&!checkingLock)web.setVisibility(View.VISIBLE);}}
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest request){
@@ -138,7 +138,7 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==MEDIA)grantMedia();}
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request==LOCK){checkingLock=false;if(result==RESULT_OK){web.setVisibility(View.VISIBLE);if(web.getUrl()==null)web.loadUrl(ORIGIN+"/");else web.reload();}else finish();}
+        if(request==LOCK){checkingLock=false;if(result==RESULT_OK){refreshWorkspace();}else finish();}
         else if(request==CHOOSE&&fileCallback!=null){fileCallback.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);fileCallback=null;}
         else if (request == SAVE) {
             String url = downloadUrl;
@@ -195,8 +195,38 @@ public final class MainActivity extends Activity {
                 android.widget.Toast.LENGTH_SHORT).show());
     }
 
-    @Override protected void onPause(){super.onPause();if(!checkingLock){backgroundTime=SystemClock.elapsedRealtime();web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))",null);web.onPause();CookieManager.getInstance().flush();}}
-    @Override protected void onResume(){super.onResume();web.onResume();if(!checkingLock&&backgroundTime>0&&SystemClock.elapsedRealtime()-backgroundTime>60000)checkDeviceLock();backgroundTime=0;}
+    private void refreshWorkspace() {
+        String current = web.getUrl();
+        if (current == null) {
+            web.setVisibility(View.VISIBLE);
+            web.loadUrl(ORIGIN + "/");
+        } else if (current.startsWith(ORIGIN + "/app/")) {
+            // A clinic administrator may have revoked this session while the app was away.
+            web.setVisibility(View.INVISIBLE);
+            web.loadUrl(current);
+        } else {
+            web.setVisibility(View.VISIBLE);
+        }
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (checkingLock) return;
+        backgroundTime = SystemClock.elapsedRealtime();
+        web.setVisibility(View.INVISIBLE);
+        web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null);
+        web.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        web.onResume();
+        long pausedAt = backgroundTime;
+        backgroundTime = -1;
+        if (checkingLock || pausedAt < 0) return;
+        if (SystemClock.elapsedRealtime() - pausedAt > 60000 && checkDeviceLock()) return;
+        refreshWorkspace();
+    }
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
     @Override protected void onDestroy(){if(mediaRequest!=null)mediaRequest.deny();if(fileCallback!=null)fileCallback.onReceiveValue(null);web.destroy();super.onDestroy();}
 }
