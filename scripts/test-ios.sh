@@ -23,6 +23,7 @@ simulator="$(xcrun simctl list devices available -j | node -e '
   if (!phone) throw Error("No iPhone simulator installed");
   console.log(phone.udid);
 ')"
+xcrun simctl bootstatus "$simulator" -b
 cp -R ios "$work/ios"
 cd "$work/ios"
 xcodegen generate
