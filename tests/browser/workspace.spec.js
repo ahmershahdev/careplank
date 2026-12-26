@@ -1,3 +1,4 @@
+import { withWorkspace } from "./isolated-workspace.js";
 import {
   test,
   expect,
@@ -380,40 +381,43 @@ test("invited patient signs up, resets their password and verifies a new login",
   await page.getByRole("button", { name: "Verify and sign in" }).click();
   await expect(page).toHaveURL("/app/overview");
 });
-test("revoking caregiver access while offline prevents access after reconnect", async ({ browser }) => {
-  const patient = await browser.newContext();
-  const caregiver = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  try {
-    const owner = await patient.newPage();
-    const reader = await caregiver.newPage();
-    await signIn(owner);
-    await reader.goto("/demo");
-    await reader.getByRole("button", { name: /Caregiver/ }).click();
-    await expect(reader).toHaveURL("/app/overview");
-    await reader.goto("/app/records");
-    await reader.evaluate(async () => navigator.serviceWorker.ready.then(() => true));
-    await reader.reload();
-    await reader.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    const title = "Annual wellness visit";
-    await expect(reader.getByText(title).first()).toBeVisible();
-    await caregiver.setOffline(true);
-    await reader.reload();
-    await expect(reader.getByRole("heading", { name: "You're offline." })).toBeVisible();
-    await expect(reader.getByText(title)).toHaveCount(0);
 
-    await owner.goto("/app/sharing");
-    owner.once("dialog", (dialog) => dialog.accept());
-    await owner.getByRole("button", { name: "Revoke access" }).first().click();
-    await expect(owner.getByText("Access revoked", { exact: true }).first()).toBeVisible();
-    await caregiver.setOffline(false);
-    await reader.getByRole("link", { name: "Try again" }).click();
-    await expect(reader).toHaveURL("/app/overview");
-    await reader.goto("/app/records");
-    await expect(reader.getByText(title)).toHaveCount(0);
-    const result = await caregiver.request.get("/app/export/record-1");
-    expect(result.status()).toBe(403);
-  } finally {
-    await caregiver.close();
-    await patient.close();
-  }
+test("revoking caregiver access while offline prevents access after reconnect", async ({ browser }) => {
+  await withWorkspace(4384, async (baseURL) => {
+    const patient = await browser.newContext({ baseURL });
+    const caregiver = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+    try {
+      const owner = await patient.newPage();
+      const reader = await caregiver.newPage();
+      await signIn(owner);
+      await reader.goto("/demo");
+      await reader.getByRole("button", { name: /Caregiver/ }).click();
+      await expect(reader).toHaveURL("/app/overview");
+      await reader.goto("/app/records");
+      await reader.evaluate(async () => navigator.serviceWorker.ready.then(() => true));
+      await reader.reload();
+      await reader.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+      const title = "Annual wellness visit";
+      await expect(reader.getByText(title).first()).toBeVisible();
+      await caregiver.setOffline(true);
+      await reader.reload();
+      await expect(reader.getByRole("heading", { name: "You're offline." })).toBeVisible();
+      await expect(reader.getByText(title)).toHaveCount(0);
+
+      await owner.goto("/app/sharing");
+      owner.once("dialog", (dialog) => dialog.accept());
+      await owner.getByRole("button", { name: "Revoke access" }).first().click();
+      await expect(owner.getByText("Access revoked", { exact: true }).first()).toBeVisible();
+      await caregiver.setOffline(false);
+      await reader.getByRole("link", { name: "Try again" }).click();
+      await expect(reader).toHaveURL("/app/overview");
+      await reader.goto("/app/records");
+      await expect(reader.getByText(title)).toHaveCount(0);
+      const result = await caregiver.request.get("/app/export/record-1");
+      expect(result.status()).toBe(403);
+    } finally {
+      await caregiver.close();
+      await patient.close();
+    }
+  });
 });

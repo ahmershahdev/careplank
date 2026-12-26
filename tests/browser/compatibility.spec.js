@@ -1,3 +1,4 @@
+import { withWorkspace } from "./isolated-workspace.js";
 import { test, expect } from "./coverage-fixture.js";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -140,31 +141,48 @@ test("hospital tour and back-to-top control work with keyboard and reduced motio
   const tools = await page.locator(".care-tools").boundingBox();
   expect(scene.y + scene.height).toBeLessThanOrEqual(tools.y);
 });
-test("all seeded workspaces support phone navigation and accessible content", async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/demo");
-  const roles = page.locator("form[action='/action/login'] button");
-  const names = await roles.allTextContents();
-  expect(names).toHaveLength(9);
-  for (const [index, name] of names.entries()) {
-    await roles.nth(index).click();
-    await expect(page).toHaveURL("/app/overview");
-    const scan = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze();
-    expect(scan.violations.map((v) => v.id), name).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(390);
-    const menu = page.getByRole("button", { name: "Toggle navigation" });
-    await menu.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#sidebar")).toHaveClass(/\bopen\b/);
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#sidebar")).not.toHaveClass(/\bopen\b/);
-    await context.clearCookies();
-    await page.goto("/demo");
-  }
+
+test("all seeded workspaces support phone navigation and accessible content", async ({ browser, browserName }) => {
+  test.setTimeout(150_000);
+  const port = { chromium: 4381, firefox: 4382, webkit: 4383 }[browserName];
+  await withWorkspace(port, async (baseURL) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto("/demo");
+      const roles = page.locator("form[action='/action/login'] button");
+      const names = await roles.allTextContents();
+      expect(names).toHaveLength(9);
+      for (const [index, name] of names.entries()) {
+        await roles.nth(index).click();
+        await expect(page).toHaveURL("/app/overview");
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+        });
+        const scan = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze();
+        const violations = scan.violations.map(({ id, nodes }) => ({
+          id,
+          nodes: nodes.map(({ target, failureSummary }) => [target, failureSummary]),
+        }));
+        expect(violations, name).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(390);
+        const menu = page.getByRole("button", { name: "Toggle navigation" });
+        await menu.focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("#sidebar")).toHaveClass(/\bopen\b/);
+        await page.keyboard.press("Escape");
+        await expect(page.locator("#sidebar")).not.toHaveClass(/\bopen\b/);
+        await context.clearCookies();
+        await page.goto("/demo");
+      }
+    } finally {
+      await context.close();
+    }
+  });
 });
