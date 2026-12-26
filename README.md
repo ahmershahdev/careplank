@@ -110,7 +110,7 @@ npm run test:load
 | Area | Recorded result | Scope |
 | --- | --- | --- |
 | Server | 100% branch coverage | First-party server code |
-| Browser | 349/349 and 4/4 branches | Application and service worker harness |
+| Browser | 351/351 and 4/4 branches | Application and service worker harness |
 | Android | 128/128 branches | Java under Robolectric |
 | iOS | 4 simulator tests passed, 89/163 lines | Swift branch coverage remains open |
 

@@ -826,7 +826,7 @@ export function createApp(options = {}) {
             session.token,
           );
           if (!verified) {
-            redirect(res, "/" + action + "?challenge=v2");
+            redirect(res, action === "reset-password" ? "/reset-password?challenge=v2" : action === "forgot-password" ? "/forgot-password?challenge=v2" : "/resend-invitation?challenge=v2");
             return;
           }
           if (action === "reset-password") {
@@ -844,7 +844,7 @@ export function createApp(options = {}) {
             ? recovery.request(session, email)
             : invitations.resend(email);
           task.catch(() =>
-            console.error("Account email delivery failed", action),
+            console.error("Account email delivery failed", reset ? "recovery" : "invitation"),
           );
           if (reset) setCookie(res, session.raw, 1200);
           redirect(res, reset ? "/reset-password" : "/signup?resent=1");
@@ -1133,7 +1133,7 @@ export function createApp(options = {}) {
           throttle("session:" + ip, 40, 60000);
           session = createSession(res);
         }
-        const action = path.slice(1);
+        const action = Object.keys(views.recoveryTitles).find((name) => "/" + name === path);
         const widget = captchaView(
           captcha,
           url.searchParams.get("challenge") === "v2",

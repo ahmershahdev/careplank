@@ -6,8 +6,8 @@
     "pct": 99.44
   },
   "statements": {
-    "total": 586,
-    "covered": 582,
+    "total": 587,
+    "covered": 583,
     "skipped": 0,
     "pct": 99.31
   },
@@ -18,8 +18,8 @@
     "pct": 94.38
   },
   "branches": {
-    "total": 353,
-    "covered": 353,
+    "total": 355,
+    "covered": 355,
     "skipped": 0,
     "pct": 100
   },
@@ -31,8 +31,8 @@
   },
   "modules": {
     "public/app.js": {
-      "total": 349,
-      "covered": 349,
+      "total": 351,
+      "covered": 351,
       "skipped": 0,
       "pct": 100
     },
