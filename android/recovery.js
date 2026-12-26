@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
+import { join, isAbsolute } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { request } from "@playwright/test";
 import { createApp } from "../src/server.js";
@@ -8,24 +9,34 @@ import { createApp } from "../src/server.js";
 const origin = "http://127.0.0.1:4310";
 const port = "tcp:4310";
 const activity = "dev.ahmershah.careplank/.MainActivity";
-const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", timeout: 20000 });
+const sdk = process.env.ANDROID_HOME;
+assert.ok(sdk && isAbsolute(sdk), "Set ANDROID_HOME to the installed SDK");
+const adbPath = join(sdk, "platform-tools", "adb");
+const adb = (...args) => execFileSync(adbPath, args, { encoding: "utf8", timeout: 20000 });
 const foreground = () => adb("shell", "am", "start", "-W", "-n", activity);
 
-async function findControl(pattern, forbidden) {
+async function findControl(pattern, forbidden, previous) {
+  let labels = [];
   for (let attempt = 0; attempt < 15; attempt++) {
     await delay(800);
-    adb("shell", "uiautomator", "dump", "/sdcard/recovery.xml");
-    const tree = adb("exec-out", "cat", "/sdcard/recovery.xml");
+    const file = "/sdcard/recovery.xml";
+    if (!adb("shell", "uiautomator", "dump", file).includes("dumped to")) continue;
+    const tree = adb("exec-out", "cat", file);
+    labels = [...tree.matchAll(/(?:text|content-desc)="([^"]+)"/g)].map(match => match[1]);
     if (forbidden && forbidden.test(tree)) throw Error("Private overview remained visible");
+    let retry;
     for (const [node] of tree.matchAll(/<node [^>]+>/g)) {
-      if (!pattern.test(node)) continue;
+      if (!pattern.test(node) && !previous?.test(node)) continue;
       const [left, top, right, bottom] = node.match(/bounds="([^"]+)"/)[1].match(/\d+/g).map(Number);
       if (right > left && bottom > top) {
-        return () => adb("shell", "input", "tap", String((left + right) >> 1), String((top + bottom) >> 1));
+        const tap = () => adb("shell", "input", "tap", String((left + right) >> 1), String((top + bottom) >> 1));
+        if (pattern.test(node)) return tap;
+        retry = tap;
       }
     }
+    if (attempt > 0 && retry) retry();
   }
-  throw Error(`Missing Android control ${pattern}`);
+  throw Error(`Missing Android control ${pattern}. Synthetic labels: ${labels.slice(0, 15).join(", ")}`);
 }
 
 async function suspendPatient() {
@@ -55,9 +66,11 @@ await once(server, "listening");
 try {
   adb("reverse", port, port);
   foreground();
-  (await findControl(/Explore the workspace/i))();
-  (await findControl(/Alex Morgan/i))();
-  await findControl(/Hello, Alex/i);
+  const explore = /Explore the workspace/i;
+  const patient = /Alex Morgan|(?:text|content-desc)="Patient"/i;
+  (await findControl(explore))();
+  (await findControl(patient, null, explore))();
+  await findControl(/Hello, Alex/i, null, patient);
   assert.equal(sessions(), 1);
   adb("shell", "input", "keyevent", "KEYCODE_HOME");
   adb("reverse", "--remove", port);
