@@ -1,0 +1,29 @@
+name: Careplank
+options:
+  bundleIdPrefix: dev.ahmershah
+  deploymentTarget:
+    iOS: '15.0'
+targets:
+  Careplank:
+    type: application
+    platform: iOS
+    sources:
+      - path: Careplank
+        excludes: [Info.plist]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ahmershah.careplank
+        INFOPLIST_FILE: Careplank/Info.plist
+        SWIFT_VERSION: '5.0'
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Careplank/Info.plist
+      properties:
+        CFBundleDisplayName: Careplank
+        UILaunchScreen: {}
+        NSCameraUsageDescription: Camera access is requested for an authorized consultation.
+        NSMicrophoneUsageDescription: Microphone access is requested for an authorized consultation.
+        NSFaceIDUsageDescription: Device authentication protects your local care workspace.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
