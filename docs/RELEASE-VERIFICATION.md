@@ -13,8 +13,8 @@ This report records Careplank's local synthetic-data implementation and the actu
 | M3 | Directory, scheduling, reschedule/cancel, waitlists, transactional slot conflicts, clinic-room scheduling, in-app reminders and consent grants. |
 | M4 | Participant-scoped messaging, read state, scanned attachments, generic notifications, peer-to-peer local consultation and readiness lifecycle. |
 | M5 | Record creation and durable revisions, scanned attachments, clinician follow-ups, time-limited caregiver access, authorized document and patient account export. |
-| M6 | Clinic operations, room assignments, service requests, consent review, account suspension/reinstatement, clinic-scoped audit and notification retention. |
-| M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Android emulator installation and navigation passed. Physical devices, native push and iOS execution remain unverified. |
+| M6 | Clinic operations, room assignments, service requests, consent review, account suspension, verified appeals and reinstatement, clinic-scoped audit and notification retention. |
+| M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Android emulator installation and navigation passed. The iPhone simulator passed with synthetic enrollment settings. Physical devices and native push remain unverified. |
 | M8 | Responsive hospital interface, accessibility checks, SEO, caching, file quarantine and recovery, input and abuse tests. Healthcare production certification remains outside the synthetic environment. |
 | M9 | Automated unit/domain/integration, browser E2E, concurrent booking barriers, five/ten distinct clients, overload and recovery, two-minute controlled soak and verified ClamAV recovery. The full first-party 100% branch coverage gate and native device scenarios remain outstanding. |
 | M10 | Local Docker, Android signed APK, refreshed documentation, measured reports and screenshots. Hosted deployment is excluded. A public release/tag requires a committed, reviewed source tree. |
@@ -34,7 +34,7 @@ This report records Careplank's local synthetic-data implementation and the actu
 | Snapshot / data integrity | `npm test` — consistent SQLite snapshot and restart verification |
 | Dependency, secret and container checks | `npm audit`; `npm run test:security` — locally scanned source and image; no secrets or source uploaded to a scanner service |
 | Clean working-tree release | `npm run test:release` — clean staged copy, install, syntax, HTTP/domain suite, dependency audit and CycloneDX SBOM |
-| Native runtime | Signed Android APK verified with `apksigner`; Android 11 (API 30) emulator smoke test passed. iOS requires macOS/Xcode. Physical device execution and Swift branch coverage remain open. |
+| Native runtime | Signed Android APK verified with `apksigner`; Android 11 (API 30) emulator smoke test passed. The iOS simulator passed four tests on macOS with Xcode. Physical device execution and Swift branch coverage remain open. |
 | Android coverage | With JDK 21 and Maven, run `mvn -B -ntp -f android/pom.xml verify`. The per-class JaCoCo gate permits zero missed branches. |
 
 See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/reports/` for machine-local generated evidence. No code, patient data, credentials or artifacts are deployed externally by these commands.
@@ -43,9 +43,9 @@ See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/re
 
 All 31 Playwright tests passed. The suite includes cross-browser compatibility tests in Chromium, Firefox and WebKit, isolated component tests, service worker navigation tests and a Chromium test that exercised a simulated v3 low score, compact v2 fallback and required checkbox. They cover invitation signup, password recovery, email sign-in, the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **99.44% lines, 100% branches, 99.31% statements and 94.38% functions**.
 
-A clean staged install on Node.js 22.24.0 passed syntax checks and 49 Node tests. The npm audit reported zero known vulnerabilities and the clean build generated a CycloneDX SBOM. The earlier Docker verification used the pre-recovery build. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
+A clean staged install on Node.js 22.24.0 passed syntax checks and 50 Node tests. The npm audit reported zero known vulnerabilities and the clean build generated a CycloneDX SBOM. The earlier Docker verification used the pre-recovery build. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
 
-The final server coverage run executed 49 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.70% functions**. The browser gate checks each module separately. The application covered all 349 branches, and the service worker covered all four in an isolated event harness. Android JVM tests covered 128 of 128 Java branches. The [per-class report](evidence/android-coverage.csv) covers MainActivity and its two WebView clients. Eleven Robolectric tests on SDK 35 exercise permission cancellation, navigation, lock prompts, resume, file selection and download validation. The tests simulate system services and both inset paths. The earlier emulator run used a separate build. Swift branch coverage remains open.
+The final server coverage run executed 50 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.72% functions**. The browser gate checks each module separately. The application covered all 349 branches, and the service worker covered all four in an isolated event harness. Android JVM tests covered 128 of 128 Java branches. The [per-class report](evidence/android-coverage.csv) covers MainActivity and its two WebView clients. Eleven Robolectric tests on SDK 35 exercise permission cancellation, navigation, lock prompts, resume, file selection and download validation. The tests simulate system services and both inset paths. The earlier emulator run used a separate build. Swift branch coverage remains open.
 
 | Module | Line coverage | Branch coverage |
 |---|---:|---:|
@@ -55,7 +55,7 @@ The final server coverage run executed 49 tests with zero failures or skips. Fir
 | Signed codes | 100% | 100% |
 | Invitations | 100% | 100% |
 | Password recovery | 100% | 100% |
-| HTTP server | 99.68% | 100% |
+| HTTP server | 99.69% | 100% |
 | SQLite domain store | 100% | 100% |
 | Views | 100% | 100% |
 
@@ -68,6 +68,8 @@ The in-process HTTP harness used a separate SQLite database for each scenario. T
 | Ten-patient booking barrier | 40 | 20 HTTP 200, 11 redirects, 9 conflicts | 233.52 ms |
 | Spike and recovery | 311 | 241 HTTP 200, 70 HTTP 429 | 1024.08 ms |
 | Two-minute soak | 192 | 186 HTTP 200, 6 redirects | 334.27 ms |
+
+The [iOS simulator run](https://github.com/ahmershahdev/careplank/actions/runs/51973950752) at `a2032a0` passed four tests on an iPhone 16 Pro running iOS 18.5. Three hosted tests covered local URL policy, export filenames and navigation from the live home page to the sign-in form. XCUITest checked the Sign in link before and after backgrounding. The simulator fixture models a device without an enrolled credential. It does not verify Face ID or the device passcode prompt. Xcode measured 89 of 163 application lines (54.60%). This is line coverage. Swift branch coverage remains unverified.
 
 The Android debug APK was built locally and verified with APK Signature Scheme v3. The emulator ran Android 11 x86_64 with WebView 83 at 720 × 1440. After `adb reverse tcp:4310 tcp:4310`, the installed app opened the local home page. Accessibility bounds confirmed that the older WebView loaded the fallback stylesheet. Switching to dark mode, opening Sign in, pressing Back, and backgrounding and resuming worked. Removing port forwarding and restarting showed the offline fallback. Restoring forwarding and tapping Try again opened Sign in. These checks used the UI accessibility tree. They did not exercise device credentials, camera, microphone, or physical hardware. The workload was a custom Node HTTP harness exercising synthetic local users. Original roadmap k6, native E2E, native runtime coverage, accessibility on actual mobile devices, and provisioned third-party services remain unverified. The native companions use WebView/WKWebView and the server uses SQLite instead of the originally proposed React Native/PostgreSQL/Redis stack. The local implementation reflects that architecture decision.
 

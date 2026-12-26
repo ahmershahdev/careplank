@@ -328,6 +328,15 @@ export function login(
     : `<div class="role-list">${users.map((u) => form(csrf, "login", `${honeypot}${hidden("id", u.id)}<button class="role-option" type="submit">${avatar(u.name)}<span><strong>${e(roles[u.role])}</strong><small>${e(u.name)}</small></span>${icon("chevron")}</button>`)).join("")}</div>`;
   return `<div class="login-page">${authAside}<main id="main" class="login-main"><a class="text-link auth-back" href="/">← Home</a><h1>${accountMode ? "Welcome back." : "Choose your workspace."}</h1><p class="muted">${accountMode ? "Sign in with your account. We’ll send a one-time verification code." : "Choose a synthetic role to explore Careplank."}</p>${reset ? '<p class="notice" role="status">Password updated. Sign in with your new password.</p>' : ""}${authError(error)}${content}${enabled ? `<p class="auth-switch">${accountMode ? "Exploring Careplank?" : "Have an account?"} <a href="${accountMode ? "/demo" : "/login"}">${accountMode ? "Open demo workspace" : "Sign in with email"}</a></p>` : ""}${accountMode ? `<p class="auth-switch">Have a clinic invitation? <a href="/signup">Sign up</a></p>` : ""}${authFooter}</main></div>`;
 }
+export function appealReceived() {
+  return `<div class="login-page">${authAside}<main id="main" class="login-main verify-main">
+    <div class="verification-icon">${icon("check", 30)}</div>
+    <h1>Review requested</h1>
+    <p class="muted">Your clinic administrator can now review your suspension. Your account remains signed out.</p>
+    <a class="button primary" href="/login">Return to sign in</a>
+    ${authFooter}</main></div>`;
+}
+
 export function verifyEmail(csrf, pending, resent = false, error = "") {
   const [name, domain] = pending.email.split("@");
   const masked = `${name.slice(0, 2)}${"•".repeat(Math.min(5, Math.max(1, name.length - 2)))}@${domain}`;
@@ -336,7 +345,7 @@ export function verifyEmail(csrf, pending, resent = false, error = "") {
     0,
     Math.ceil((pending.expires - Date.now()) / 1000),
   );
-  return `<div class="login-page">${authAside}<main id="main" class="login-main verify-main"><a class="text-link auth-back" href="/login">← Return to sign in</a><div class="verification-icon">${icon("shield", 30)}</div><h1>Check your email.</h1><p class="muted">Enter the six-digit code sent to <strong>${e(masked)}</strong>.</p>${resent ? '<div class="notice" role="status">A fresh code has been sent.</div>' : ""}${authError(error)}${exhausted ? '<p class="auth-error" role="alert">Too many incorrect attempts. Request a fresh code.</p>' : form(csrf, "verify-email", `${honeypot}<label>Verification code<input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" pattern="[0-9]{6}" minlength="6" maxlength="6" required></label><p class="code-expiry" data-expiry-seconds="${remaining}">Code expires in <strong id="code-expiry">${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}</strong></p>${btn("Verify and sign in", "button primary", "arrow")}`, "form-grid login-form")}<div class="resend-row"><span>Didn't receive the code?</span>${form(csrf, "resend-email", `${honeypot}<button type="submit" class="text-link resend-button" data-resend-seconds="${Math.max(0, Math.ceil((pending.created + 60000 - Date.now()) / 1000))}">Resend code</button>`)}</div>${authFooter}</main></div>`;
+  return `<div class="login-page">${authAside}<main id="main" class="login-main verify-main"><a class="text-link auth-back" href="/login">← Return to sign in</a><div class="verification-icon">${icon("shield", 30)}</div><h1>${pending.suspended ? "Request a suspension review" : "Check your email."}</h1>${pending.suspended ? '<p class="notice">Your account is suspended. Verify your email to request a review by your clinic administrator. This will not sign you in.</p>' : ""}<p class="muted">Enter the six-digit code sent to <strong>${e(masked)}</strong>.</p>${resent ? '<div class="notice" role="status">A fresh code has been sent.</div>' : ""}${authError(error)}${exhausted ? '<p class="auth-error" role="alert">Too many incorrect attempts. Request a fresh code.</p>' : form(csrf, "verify-email", `${honeypot}<label>Verification code<input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" pattern="[0-9]{6}" minlength="6" maxlength="6" required></label><p class="code-expiry" data-expiry-seconds="${remaining}">Code expires in <strong id="code-expiry">${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}</strong></p>${pending.suspended ? hidden("appeal", "review") + btn("Verify and request review", "button primary", "arrow") : btn("Verify and sign in", "button primary", "arrow")}`, "form-grid login-form")}<div class="resend-row"><span>Didn't receive the code?</span>${form(csrf, "resend-email", `${honeypot}<button type="submit" class="text-link resend-button" data-resend-seconds="${Math.max(0, Math.ceil((pending.created + 60000 - Date.now()) / 1000))}">Resend code</button>`)}</div>${authFooter}</main></div>`;
 }
 const newPasswordField = (meter = false) =>
   `<div class="password-field"><label for="account-password">${meter ? "Create password" : "New password"}</label><div class="password-wrap"><input id="account-password" ${meter ? 'aria-describedby="strength-label strength-hint"' : ""} name="password" type="password" placeholder="At least 14 characters" minlength="14" maxlength="128" autocomplete="new-password" required><button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false"><span class="eye-open">${icon("eye")}</span><span class="eye-closed" hidden>${icon("eyeOff")}</span></button></div></div>`;
@@ -837,9 +846,10 @@ function clinicConsent(s, user) {
 }
 function accountControls(s, user, csrf) {
   const accounts = s.all(
-    `SELECT u.id,u.name,u.role,x.reason,x.expires,p.specialty
+    `SELECT u.id,u.name,u.role,x.reason,x.expires,p.specialty,a.requested
        FROM users u
        LEFT JOIN suspensions x ON x.user_id=u.id
+       LEFT JOIN suspension_appeals a ON a.user_id=u.id
        LEFT JOIN providers p ON p.user_id=u.id AND p.clinic=u.clinic
        WHERE u.clinic=? AND u.role<>'admin' ORDER BY u.name`,
     user.clinic,
@@ -868,7 +878,7 @@ function accountControls(s, user, csrf) {
           (account) =>
             `<div class="appointment-item" data-role="${e(account.role)}" data-suspended="${Boolean(account.expires && account.expires > now())}"><div class="list-row">${avatar(account.name)}<div><strong>${e(account.name)}</strong><small>${e(roles[account.role])}${account.specialty ? ` ? ${e(account.specialty)}` : ""}</small></div>${badge(account.expires && account.expires > now() ? "Suspended" : "Active", account.expires && account.expires > now() ? "" : "green")}</div>${
               account.expires && account.expires > now()
-                ? `<p class="muted">${e(account.reason)} · Until ${date(account.expires)}</p>${form(csrf, "reinstate-account", hidden("id", account.id) + btn("Reinstate access", "button secondary"), "inline-form")}`
+                ? `${account.requested ? badge("Review requested", "") : ""}<p class="muted">${e(account.reason)} · Until ${date(account.expires)}</p>${form(csrf, "reinstate-account", hidden("id", account.id) + btn("Reinstate access", "button secondary"), "inline-form")}`
                 : `<details><summary>Suspend access</summary>${form(
                     csrf,
                     "suspend-account",

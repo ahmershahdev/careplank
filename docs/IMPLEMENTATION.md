@@ -44,6 +44,10 @@ The glacier brand mark combines a faceted C-shaped pathway and an ice-blue healt
 
 Design references informing the direction include [Godly's curated gallery](https://godly.design/), the [Awwwards Mobile Excellence guidance](https://www.awwwards.com/mobile-excellence-guidelines.pdf), and [Awwwards progressive web application case studies](https://pwa-book.awwwards.com/chapter-9). The interface uses clear actions, familiar scheduling controls and restrained motion with reduced-motion support.
 
+## Suspension review
+
+An account holder with a password and verified email can request a review while suspended. The login form sends a one-use code. Entering it on the review screen records the request and ends the verification session without granting workspace access. The clinic administrator sees **Review requested** under Operations and can reinstate access or leave the existing suspension in effect. Duplicate requests do not create additional entries. New suspensions and reinstatement clear pending requests and challenges. Maintenance removes expired appeals. The additive `suspension_appeals` table is created automatically and contains only the user ID and request timestamp.
+
 ## Security and reliability
 
 - Invitations and account provisioning trim and lowercase email addresses, bound field and label lengths and reject known disposable domains. The small local denylist is illustrative. It cannot detect every disposable address.
@@ -61,7 +65,7 @@ Design references informing the direction include [Godly's curated gallery](http
 
 ## Remaining roadmap scope
 
-The current application is a local synthetic demonstration. A native Android WebView companion is built, signed and smoke-tested on an Android 11 emulator; its iOS WKWebView companion is provided as source. The native wrappers reuse the tested responsive workspace while applying platform navigation, permission and device-lock controls. Physical Android device execution, macOS/iOS build and runtime, native push delivery, external mail and CAPTCHA verification with live credentials, stronger production identity methods, external telehealth relays, distributed PostgreSQL/Redis infrastructure and regulatory assessment remain open. Hosted deployment is excluded. The SQLite snapshot test validates restart and restore. Use `npm run backup -- runtime/snapshot.sqlite` to create a snapshot. Use a new .sqlite filename directly under runtime. The command refuses existing files and nested destinations.
+The current application is a local synthetic demonstration. A native Android WebView companion is built, signed and smoke-tested on an Android 11 emulator; the [iOS WKWebView simulator suite](https://github.com/ahmershahdev/careplank/actions/runs/51973950752) passed on iOS 18.5 with simulated device enrollment. The native wrappers reuse the tested responsive workspace while applying platform navigation, permission and device-lock controls. Physical device execution, Swift branch coverage, enrolled-device authentication, native push delivery, external mail and CAPTCHA verification with live credentials, stronger production identity methods, external telehealth relays, distributed PostgreSQL/Redis infrastructure and regulatory assessment remain open. Hosted deployment is excluded. The SQLite snapshot test validates restart and restore. Use `npm run backup -- runtime/snapshot.sqlite` to create a snapshot. Use a new .sqlite filename directly under runtime. The command refuses existing files and nested destinations.
 
 See [local release verification](RELEASE-VERIFICATION.md) for the expanded testing phases, container scanner evidence, native artifacts and coverage boundaries.
 

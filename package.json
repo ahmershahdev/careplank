@@ -12,7 +12,7 @@
     "test": "node --test --test-concurrency=1 tests/integration.test.js tests/domain.test.js tests/attachments.test.js tests/views.test.js tests/backup.test.js",
     "test:e2e": "playwright test",
     "test:browser-coverage": "node scripts/browser-coverage.js",
-    "test:coverage": "node --experimental-test-coverage --test-coverage-exclude=tests/** --test tests/integration.test.js tests/domain.test.js tests/attachments.test.js tests/views.test.js tests/backup.test.js",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-branches=100 --test-coverage-exclude=tests/** --test tests/integration.test.js tests/domain.test.js tests/attachments.test.js tests/views.test.js tests/backup.test.js",
     "benchmark": "node scripts/benchmark.js",
     "test:k6": "node scripts/run-k6.js",
     "test:load": "node scripts/workload.js",

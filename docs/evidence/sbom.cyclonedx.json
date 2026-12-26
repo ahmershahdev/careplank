@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:7faccc4b-3044-40b8-9638-f6d124583b8c",
+  "serialNumber": "urn:uuid:25e55f93-d478-4fe0-93e2-06a67b53cca0",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-26T15:23:24.768Z",
+    "timestamp": "2026-12-26T16:14:28.960Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -21,7 +21,7 @@
     "component": {
       "bom-ref": "careplank@0.1.0",
       "type": "library",
-      "name": "release-stage-1798298500472",
+      "name": "release-stage-1798301492532",
       "version": "0.1.0",
       "scope": "required",
       "purl": "pkg:npm/careplank@0.1.0",

@@ -118,7 +118,8 @@ export function createEmailVerification(
   ];
   const challenge = (session) =>
     store.get(
-      "SELECT v.*,u.email,c.password_hash FROM email_challenges v JOIN users u ON u.id=v.user_id JOIN credentials c ON c.user_id=u.id WHERE v.session_token=?",
+      "SELECT v.*,u.email,c.password_hash, EXISTS(SELECT 1 FROM suspensions WHERE user_id=v.user_id AND expires>?) AS suspended FROM email_challenges v JOIN users u ON u.id=v.user_id JOIN credentials c ON c.user_id=u.id WHERE v.session_token=?",
+      new Date(clock()).toISOString(),
       session.token,
     );
   const current = (session, row) =>
