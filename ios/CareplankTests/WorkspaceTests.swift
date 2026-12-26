@@ -36,7 +36,18 @@ final class WorkspaceTests: XCTestCase {
         try await signIn(admin, "admin")
         XCTAssertFalse(patient.web.configuration.websiteDataStore.isPersistent)
         XCTAssertFalse(patient.web.isHidden)
-        patient.webView(patient.web, didFail: nil, withError: URLError(.networkConnectionLost))
+        let cookies = await patient.web.configuration.websiteDataStore.httpCookieStore.allCookies()
+        XCTAssertTrue(cookies.contains { $0.isHTTPOnly && $0.domain == "127.0.0.1" })
+        let retry = try XCTUnwrap(patient.view.subviews.compactMap { $0 as? UIButton }.first)
+        XCTAssertTrue(retry.isHidden)
+        var interrupted = try XCTUnwrap(patient.resumeRequest(for: patient.web.url))
+        interrupted.setValue("disconnect", forHTTPHeaderField: "X-Careplank-Test")
+        patient.web.load(interrupted)
+        for _ in 0..<100 {
+            if !retry.isHidden { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertFalse(retry.isHidden)
         XCTAssertTrue(patient.web.isHidden)
 
         admin.web.load(URLRequest(url: origin.appendingPathComponent("app/operations")))
@@ -56,6 +67,7 @@ final class WorkspaceTests: XCTestCase {
         try await wait(patient.web, "document.querySelector('#account-password')")
         XCTAssertEqual(patient.web.url?.path, "/login")
         XCTAssertFalse(patient.web.isHidden)
+        XCTAssertTrue(retry.isHidden)
         patient.webViewWebContentProcessDidTerminate(patient.web)
         XCTAssertTrue(patient.web.isHidden)
     }

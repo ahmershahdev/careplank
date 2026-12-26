@@ -4,9 +4,9 @@ cd "$(dirname "$0")/.."
 mkdir -p runtime
 work="$(mktemp -d "$PWD/runtime/ios.XXXXXX")"
 export PORT=4310 HOST=127.0.0.1 APP_ORIGIN=http://127.0.0.1:4310
-export DATABASE_PATH="$work/test.sqlite" DEMO_MODE=true RECAPTCHA_MODE=local
+export DEMO_MODE=true RECAPTCHA_MODE=local
 unset RESEND_API_KEY RESEND_FROM_EMAIL
-node src/server.js >"$work/server.log" 2>&1 &
+node tests/ios-server.js >"$work/server.log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 for attempt in {1..30}; do

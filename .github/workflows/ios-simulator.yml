@@ -4,6 +4,7 @@ on:
     paths:
       - 'ios/**'
       - 'scripts/test-ios.sh'
+      - 'tests/ios-server.js'
       - '.github/workflows/ios-simulator.yml'
 permissions:
   contents: read
