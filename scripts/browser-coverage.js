@@ -16,10 +16,19 @@ if (!map.files().length)
   throw new Error(
     "No browser coverage artifacts found. Run the browser suite first.",
   );
+const modules = {};
+for (const name of ["public/app.js", "public/sw.js"]) {
+  const { branches } = map.fileCoverageFor(name).toSummary().toJSON();
+  modules[name] = branches;
+  if (!branches.total || branches.covered !== branches.total) {
+    console.error(name, "requires 100% branch coverage", branches);
+    process.exitCode = 1;
+  }
+}
 const summary = map.getCoverageSummary().toJSON();
 console.log(JSON.stringify(summary, null, 2));
 mkdirSync("runtime/reports", { recursive: true });
 writeFileSync(
   "runtime/reports/browser-coverage.json",
-  JSON.stringify({ summary, files: map.toJSON() }, null, 2),
+  JSON.stringify({ summary, modules, files: map.toJSON() }, null, 2),
 );

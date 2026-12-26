@@ -40,11 +40,11 @@ See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/re
 
 ## Measured local results
 
-All 16 workspace and compatibility tests passed across Chromium, Firefox and WebKit. An additional Chromium test exercised a simulated v3 low score, compact v2 fallback and required checkbox. They cover invitation signup, password recovery, email sign-in, the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **81.74% lines, 71.63% branches, 78.43% statements and 74.11% functions**.
+All 31 Playwright tests passed. The suite includes cross-browser compatibility tests in Chromium, Firefox and WebKit, isolated component tests, service worker navigation tests and a Chromium test that exercised a simulated v3 low score, compact v2 fallback and required checkbox. They cover invitation signup, password recovery, email sign-in, the synthetic care journey, two simulated video clients, uploads and quarantine, offline navigation, accessibility, keyboard navigation and reduced motion. Browser JavaScript coverage measured **99.44% lines, 100% branches, 99.31% statements and 94.38% functions**.
 
 A clean staged install on Node.js 22.24.0 passed syntax checks and 49 Node tests. The npm audit reported zero known vulnerabilities and the clean build generated a CycloneDX SBOM. The earlier Docker verification used the pre-recovery build. The rebuilt application ran in an isolated Compose project with its own SQLite volume. ClamAV accepted a clean upload and rejected the harmless EICAR test file. Stopping the scanner left the next upload in quarantine. After restart, the retry succeeded. Downloading both clean attachments after restarting the application verified persistence.
 
-The final server coverage run executed 49 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.70% functions**. Browser and native branch coverage remain open.
+The final server coverage run executed 49 tests with zero failures or skips. First-party server coverage was **99.90% lines, 100% branches and 96.70% functions**. The browser gate checks each module separately. The application covered all 349 branches, and the service worker covered all four in an isolated event harness. Native branch coverage remains a separate gate.
 
 | Module | Line coverage | Branch coverage |
 |---|---:|---:|
