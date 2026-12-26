@@ -89,7 +89,7 @@ if (!sourceOnly) {
     trivy,
     "image",
     "--input",
-    "/tmp/careplank-image.tar",
+    "/root/careplank-image.tar",
     "--scanners",
     "vuln",
     "--no-progress",
@@ -103,7 +103,7 @@ if (!sourceOnly) {
   ]);
   if (created !== 0) throw new Error("Container scanner creation failed.");
   try {
-    if (docker(["cp", imageTar, containerName + ":/tmp/careplank-image.tar"]) !== 0)
+    if (docker(["cp", imageTar, containerName + ":/root/careplank-image.tar"]) !== 0)
       throw new Error("Container image could not be copied for scanning.");
     scan = docker(["start", "-a", containerName]);
   } finally {

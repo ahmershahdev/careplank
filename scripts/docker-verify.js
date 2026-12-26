@@ -32,7 +32,9 @@ await waitFor(
 let cookie = "",
   csrf = "";
 async function request(path, options = {}) {
-  const response = await fetch(base + path, {
+  const url = new URL(base);
+  url.pathname = path;
+  const response = await fetch(url, {
     redirect: "manual",
     ...options,
     headers: { ...(cookie ? { cookie } : {}), ...options.headers },
@@ -43,6 +45,10 @@ async function request(path, options = {}) {
   const match = body.match(/name="csrf" value="([^"]+)"/);
   if (match) csrf = match[1];
   return { status: response.status, headers: response.headers, body };
+}
+function download(id) {
+  assert.match(id, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
+  return request("/app/attachment/" + encodeURIComponent(id));
 }
 const post = (action, data) =>
   request("/action/" + action, {
@@ -90,7 +96,7 @@ const clean = await upload(
   Buffer.from("Synthetic file for scanner and recovery verification."),
 );
 assert.equal(clean.status, "Clean");
-const downloaded = await request("/app/attachment/" + clean.id);
+const downloaded = await download(clean.id);
 assert.equal(downloaded.status, 200);
 assert.match(downloaded.body, /Synthetic file/);
 assert.match(downloaded.headers.get("cache-control"), /no-store/);
@@ -105,7 +111,7 @@ const eicar = Buffer.from(
 );
 const rejected = await upload("scanner-test.txt", eicar);
 assert.equal(rejected.status, "Rejected");
-assert.equal((await request("/app/attachment/" + rejected.id)).status, 409);
+assert.equal((await download(rejected.id)).status, 409);
 console.log(
   "ClamAV clean-file and harmless EICAR rejection verified through the container app.",
 );
@@ -117,7 +123,7 @@ try {
     Buffer.from("Synthetic note during scanner outage."),
   );
   assert.equal(pending.status, "Pending");
-  assert.equal((await request("/app/attachment/" + pending.id)).status, 409);
+  assert.equal((await download(pending.id)).status, 409);
 } finally {
   compose("start", "scanner");
 }
@@ -147,8 +153,8 @@ await waitFor(
     (await fetch(base + "/health", { signal: AbortSignal.timeout(1500) })).ok,
   "Application restart",
 );
-assert.equal((await request("/app/attachment/" + clean.id)).status, 200);
-assert.equal((await request("/app/attachment/" + pending.id)).status, 200);
+assert.equal((await download(clean.id)).status, 200);
+assert.equal((await download(pending.id)).status, 200);
 console.log(
   "Container restart and persistent SQLite attachment recovery verified.",
 );
