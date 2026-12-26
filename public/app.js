@@ -650,9 +650,9 @@ if (callRoom && connect) {
         remoteVideo.srcObject = event.streams[0];
         remoteVideo.hidden = false;
         remotePlaceholder.hidden = true;
-        remoteVideo
-          .play()
-          .catch(() => status("Tap the remote video to play sound."));
+        remoteVideo.play().catch(() => {
+          if (peer === connection) status("Tap the remote video to play sound.");
+        });
       };
       peer.onconnectionstatechange = () => {
         if (peer !== connection) return;

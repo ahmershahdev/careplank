@@ -453,8 +453,19 @@ test("waiting room handles stale replies, permission errors and lost peers", asy
     release();
     await pending;
     document.querySelector("#connect-call").dispatchEvent(new Event("click"));
+    const video = document.querySelector("#remote-video");
+    video.play = () => Promise.reject(new DOMException("Blocked"));
+    connection.ontrack({ streams: [new MediaStream()] });
+  });
+  await expect(status).toContainText("Tap the remote video");
+  await page.evaluate(async () => {
+    const video = document.querySelector("#remote-video");
+    let rejectPlayback;
+    video.play = () => new Promise((_, reject) => (rejectPlayback = reject));
+    connection.ontrack({ streams: [new MediaStream()] });
     room.signal.generation = "second";
     await pollRoom();
+    rejectPlayback(new DOMException("Disconnected"));
   });
   await expect(status).toContainText("new call");
   await page.evaluate(() => {

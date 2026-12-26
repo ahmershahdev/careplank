@@ -1,7 +1,29 @@
 import XCTest
+import WebKit
 @testable import Careplank
 
 final class WorkspaceTests: XCTestCase {
+    @MainActor
+    func testLiveWorkspaceNavigation() async throws {
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? AppDelegate)
+        let controller = try XCTUnwrap(app.window?.rootViewController as? WorkspaceController)
+        let web = controller.web
+        func waitForElement(_ selector: String) async throws {
+            let query = "Boolean(document.querySelector(\"\(selector)\"))"
+            for _ in 0..<100 {
+                if let found = try? await web.evaluateJavaScript(query) as? Bool, found { return }
+                try await Task.sleep(nanoseconds: 200_000_000)
+            }
+            XCTFail("Missing \(selector), path \(web.url?.path ?? "none"), loading \(web.isLoading), hidden \(web.isHidden)")
+        }
+        try await waitForElement("a[href='/login']")
+        _ = try await web.evaluateJavaScript("document.querySelector(\"a[href='/login']\").click(); true")
+        try await waitForElement("#account-password")
+        XCTAssertEqual(web.url?.path, "/login")
+        let reset = try await web.evaluateJavaScript("Boolean(document.querySelector(\"a[href='/forgot-password']\"))")
+        XCTAssertEqual(reset as? Bool, true)
+    }
+
     @MainActor
     func testOnlyLocalWorkspaceOriginIsAccepted() {
         let controller = WorkspaceController()
