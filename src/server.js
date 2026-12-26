@@ -1,15 +1,17 @@
 import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { gzipSync, brotliCompressSync } from "node:zlib";
+import { gzipSync, brotliCompressSync, constants } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import {
   openStore,
+  databaseLocation,
   hash,
   Problem,
   requireValue,
   verifyPassword,
+  emailValue,
 } from "./store.js";
 import * as views from "./views.js";
 import { createAttachmentService, MAX_FILE_SIZE } from "./attachments.js";
@@ -23,6 +25,13 @@ import {
   verificationSecret,
 } from "./auth.js";
 
+import { codeProof, signingKey } from "./codes.js";
+import { createRecovery } from "./recovery.js";
+const recoveryPages = new Set([
+  "forgot-password",
+  "reset-password",
+  "resend-invitation",
+]);
 const root = fileURLToPath(new URL("../", import.meta.url));
 const token = () => randomBytes(32).toString("base64url");
 const validToken = (value) =>
@@ -98,6 +107,24 @@ const pageViews = {
   profile: views.profile,
   notifications: views.notifications,
 };
+// Older Android WebViews discard entire @layer blocks. Preserve the declared
+// order and unlayered font faces using the stylesheet's top-level boundaries.
+function webViewStyles(source) {
+  const [order, ...blocks] = source.split(/(?=^@)/m);
+  const layers = new Map(order.slice(7).trim().replace(";", "").split(",").map(name => [name, ""]));
+  const fonts = [];
+  for (const block of blocks) {
+    if (block.startsWith("@font-face")) {
+      fonts.push(block);
+      continue;
+    }
+    const start = block.indexOf("{");
+    const name = block.slice(7, start).trim();
+    layers.set(name, (layers.get(name) ?? "") + block.slice(start + 1, block.lastIndexOf("}")));
+  }
+  return [...fonts, ...layers.values()].join("\n");
+}
+
 const asset = (name, type, override) => {
   const data =
     override === undefined
@@ -109,10 +136,21 @@ const asset = (name, type, override) => {
     type,
     digest,
     etag: `W/"${digest}"`,
-    gzip: gzipSync(data),
-    br: brotliCompressSync(data),
+    ...(/^(image\/(webp|png)|font\/woff2)/.test(type)
+      ? {}
+      : {
+          gzip: gzipSync(data),
+          br: brotliCompressSync(data, {
+            params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+          }),
+        }),
   };
 };
+const meter = asset(
+  "zxcvbn.js",
+  "text/javascript; charset=utf-8",
+  readFileSync(resolve(root, "node_modules/zxcvbn/dist/zxcvbn.js")),
+);
 const xmlEscape = (value) => views.escape(value);
 
 export function createApp(options = {}) {
@@ -142,44 +180,69 @@ export function createApp(options = {}) {
     !["127.0.0.1", "localhost", "::1"].includes(host)
   )
     throw new Error("Remote demo access requires HTTPS APP_ORIGIN.");
-  const databasePath =
-    options.database ??
-    process.env.DATABASE_PATH ??
-    resolve(root, "runtime", "careplank.sqlite");
+  const loopback = ["127.0.0.1", "localhost", "[::1]"];
+  const localDemo =
+    demo &&
+    loopback.includes(new URL(origin).hostname) &&
+    (loopback.includes(host) || localContainer);
+  const captcha = options.captcha ?? captchaSettings(process.env, localDemo);
+  requireValue(
+    localDemo || ["v2", "v3", "adaptive"].includes(captcha.mode),
+    500,
+    "Google reCAPTCHA is required outside the local demo.",
+  );
+  const databasePath = options.database ?? databaseLocation();
   const store = openStore(databasePath);
   if (demo) store.seed();
   else store.refreshSlots();
   const attachments = createAttachmentService(store, options.attachmentScanner);
   store.runReminders();
-  const captcha = options.captcha ?? captchaSettings();
+
   const delivery =
     options.emailDelivery ??
     emailDelivery({ demo, host: localContainer ? "127.0.0.1" : host });
   const secret = verificationSecret(databasePath);
+  const proof = codeProof(secret, signingKey(databasePath));
+  const recovery = createRecovery(store, {
+    deliver: delivery,
+    proof,
+    clock: options.clock ?? Date.now,
+  });
   const verification = createEmailVerification(store, {
     deliver: delivery,
+    proof,
     clock: options.clock ?? Date.now,
     secret,
   });
   const invitations = createInvitations(store, {
     deliver: delivery,
+    proof,
     secret,
     demo,
     clock: options.clock ?? Date.now,
   });
   const css = asset("styles.css", "text/css; charset=utf-8");
+  const legacy = asset("styles.css", css.type, webViewStyles(css.data.toString()));
+  const legacyUrl = `/assets/styles.${legacy.digest.slice(0, 16)}.css`;
   const js = asset(
     "app.js",
     "text/javascript; charset=utf-8",
     options.browserScript,
   );
   const assets = {
+    meter: `/assets/password.${meter.digest.slice(0, 16)}.js`,
     css: `/assets/styles.${css.digest.slice(0, 16)}.css`,
     js: `/assets/app.${js.digest.slice(0, 16)}.js`,
   };
   const staticFiles = new Map([
     [assets.css, css],
+    [legacyUrl, legacy],
+    [assets.meter, meter],
     ...[
+      "reception",
+      "assistant",
+      "clerk",
+      "pharmacist",
       "hospital",
       "hospital-small",
       "doctor",
@@ -225,12 +288,15 @@ export function createApp(options = {}) {
   ]);
   const cookieName = secure ? "__Host-careplank" : "careplank";
   const limiters = new Map();
+  const limiterCapacity = options.limiterCapacity ?? 20000;
   let slotDay = new Date().toISOString().slice(0, 10);
   function maintenance(current = Date.now()) {
     for (const [key, value] of limiters)
       if (value.reset <= current) limiters.delete(key);
     store.run("DELETE FROM sessions WHERE expires<=?", current);
     store.run("DELETE FROM email_challenges WHERE expires<=?", current);
+    store.run("DELETE FROM auth_limits WHERE expires<=?", current);
+    store.run("DELETE FROM password_resets WHERE expires<=?", current);
     store.run("DELETE FROM invitations WHERE expires<=?", current);
     store.runReminders();
     store.run(
@@ -264,7 +330,7 @@ export function createApp(options = {}) {
     const current = Date.now();
     let entry = limiters.get(key);
     if (!entry || entry.reset <= current) {
-      if (limiters.size >= 20000)
+      if (limiters.size >= limiterCapacity)
         throw new Problem(503, "Server is busy. Try again in a moment.");
       entry = { count: 0, reset: current + windowMs };
       limiters.set(key, entry);
@@ -272,6 +338,27 @@ export function createApp(options = {}) {
     entry.count++;
     if (entry.count > max)
       throw new Problem(429, "Too many requests. Please wait a moment.");
+  }
+  function authLimit(key, max, windowMs) {
+    const time = Date.now();
+    const counter = store.get(
+      "INSERT INTO auth_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN expires<=? THEN 1 ELSE hits+1 END,expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END RETURNING hits,expires",
+      hash(key),
+      time + windowMs,
+      time,
+      time,
+    );
+    if (counter.hits > max) {
+      const error = new Problem(
+        429,
+        "Too many attempts. Please try again later.",
+      );
+      error.retryAfter = Math.max(
+        1,
+        Math.ceil((counter.expires - time) / 1000),
+      );
+      throw error;
+    }
   }
   function setCookie(res, value, age) {
     res.setHeader(
@@ -348,18 +435,10 @@ export function createApp(options = {}) {
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
     if (secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   }
-  function send(
-    req,
-    res,
-    status,
-    content,
-    type = "text/html; charset=utf-8",
-    cache,
-  ) {
+  function send(req, res, status, content, type = "text/html; charset=utf-8") {
     const buffer = Buffer.isBuffer(content) ? content : Buffer.from(content);
     res.statusCode = status;
     res.setHeader("Content-Type", type);
-    if (cache) res.setHeader("Cache-Control", cache);
     res.setHeader("Content-Length", buffer.length);
     res.end(req.method === "HEAD" ? undefined : buffer);
   }
@@ -371,7 +450,7 @@ export function createApp(options = {}) {
         ? "public, max-age=31536000, immutable"
         : path === "/sw.js"
           ? "no-cache, must-revalidate"
-          : "public, max-age=3600, must-revalidate",
+          : "public, no-cache, must-revalidate",
     );
     res.setHeader("ETag", file.etag);
     res.setHeader("Vary", "Accept-Encoding");
@@ -397,7 +476,13 @@ export function createApp(options = {}) {
     };
     const br = quality("br"),
       gzip = quality("gzip");
-    const encoding = br > 0 && br >= gzip ? "br" : gzip > 0 ? "gzip" : null;
+    const encoding = !file.br
+      ? null
+      : br > 0 && br >= gzip
+        ? "br"
+        : gzip > 0
+          ? "gzip"
+          : null;
     if (encoding) res.setHeader("Content-Encoding", encoding);
     send(req, res, 200, encoding ? file[encoding] : file.data, file.type);
   }
@@ -416,7 +501,8 @@ export function createApp(options = {}) {
       captchaWidget,
     } = {},
   ) {
-    if (captchaWidget) headers(res, nonce, true);
+    if (captchaWidget && captchaWidget.version !== "local")
+      headers(res, nonce, true);
     if (!privatePage) res.removeHeader("X-Robots-Tag");
     // Each HTML response owns a fresh nonce. Never cache the private or public HTML representation.
     send(
@@ -431,7 +517,9 @@ export function createApp(options = {}) {
         publicUrl,
         path,
         privatePage,
-        assets,
+        assets: /Android.*Chrome\/\d{1,2}\./.test(req.headers["user-agent"])
+          ? { ...assets, css: legacyUrl }
+          : assets,
         structured,
         captchaWidget,
       }),
@@ -500,11 +588,12 @@ export function createApp(options = {}) {
       const url = new URL(req.url, origin);
       path = url.pathname;
       const ip = req.socket.remoteAddress ?? "unknown";
-      throttle(`ip:${ip}`, 240, 60_000);
       if (req.method !== "POST" && staticFiles.has(path)) {
+        throttle(`assets:${ip}`, 1200, 60_000);
         staticSend(req, res, staticFiles.get(path), path);
         return;
       }
+      throttle(`ip:${ip}`, 240, 60_000);
       if (req.method !== "POST" && path === "/health") {
         send(
           req,
@@ -720,23 +809,66 @@ export function createApp(options = {}) {
           redirect(res, "/app/operations?notice=invite");
           return;
         }
+        if (recoveryPages.has(action)) {
+          requireValue(
+            !user && !data.website,
+            403,
+            "Request verification failed.",
+          );
+          authLimit("recovery:" + ip, 15, 600000);
+          const verified = await verifyCaptcha(
+            captcha,
+            data,
+            new URL(origin).hostname,
+            options.captchaFetch ?? fetch,
+            action.replaceAll("-", "_"),
+            session.token,
+          );
+          if (!verified) {
+            redirect(res, action === "reset-password" ? "/reset-password?challenge=v2" : action === "forgot-password" ? "/forgot-password?challenge=v2" : "/resend-invitation?challenge=v2");
+            return;
+          }
+          if (action === "reset-password") {
+            authLimit("reset:" + session.token, 8, 600000);
+            await recovery.reset(session, data);
+            setCookie(res, "", 0);
+            redirect(res, "/login?reset=1");
+            return;
+          }
+          const email = emailValue(data.email);
+          authLimit(action + ":" + email, 4, 3600000);
+          // Return the same response before delivery for both registered and unknown addresses.
+          const reset = action === "forgot-password";
+          const task = reset
+            ? recovery.request(session, email)
+            : invitations.resend(email);
+          task.catch(() =>
+            console.error("Account email delivery failed", reset ? "recovery" : "invitation"),
+          );
+          if (reset) setCookie(res, session.raw, 1200);
+          redirect(res, reset ? "/reset-password" : "/signup?resent=1");
+          return;
+        }
         if (action === "accept-invite") {
           requireValue(
             !user && !data.website,
             403,
             "Invitation verification failed.",
           );
-          throttle(`accept-invite:${ip}`, 15, 600000);
+          authLimit(`accept-invite:${ip}`, 12, 600000);
           const verified = await verifyCaptcha(
             captcha,
             data,
             new URL(origin).hostname,
             options.captchaFetch ?? fetch,
+            "signup",
+            session.token,
           );
           if (!verified) {
-            redirect(res, "/accept-invite?challenge=v2");
+            redirect(res, "/signup?challenge=v2");
             return;
           }
+          authLimit("signup:" + emailValue(data.email), 8, 600000);
           await invitations.accept(data, (id) => {
             requireValue(
               store.run(
@@ -782,7 +914,7 @@ export function createApp(options = {}) {
             400,
             "Start sign-in again to request a verification code.",
           );
-          throttle(`email:${previous.user_id}`, 5, 3600_000);
+          authLimit(`email:${previous.user_id}`, 5, 3600_000);
           await verification.issue(
             session,
             {
@@ -802,7 +934,7 @@ export function createApp(options = {}) {
           if (action === "login") {
             requireValue(demo, 403, "Demo access is disabled.");
             chosen = store.get(
-              "SELECT id FROM users WHERE id=?",
+              "SELECT id FROM users WHERE id=? AND email=id||'@example.invalid'",
               data.id ?? "",
             );
             requireValue(chosen, 400, "Choose a demo workspace.");
@@ -812,13 +944,15 @@ export function createApp(options = {}) {
               data,
               new URL(origin).hostname,
               options.captchaFetch ?? fetch,
+              "login",
+              session.token,
             );
             if (!verifiedCaptcha) {
-              redirect(res, "/login?mode=account&challenge=v2");
+              redirect(res, "/login?challenge=v2");
               return;
             }
             const email = (data.email ?? "").trim().toLowerCase().slice(0, 254);
-            throttle(`account:${hash(email)}`, 10, 300_000);
+            authLimit(`account:${email}`, 6, 600_000);
             chosen = store.get(
               "SELECT u.id,u.email,c.password_hash FROM users u JOIN credentials c ON c.user_id=u.id WHERE u.email=?",
               email,
@@ -847,7 +981,7 @@ export function createApp(options = {}) {
               401,
               "Your session has expired.",
             );
-            throttle(`email:${chosen.id}`, 5, 3600_000);
+            authLimit(`email:${chosen.id}`, 5, 3600_000);
             requireValue(
               !store.isSuspended(chosen.id),
               403,
@@ -967,7 +1101,46 @@ export function createApp(options = {}) {
         redirect(res, target);
         return;
       }
-      if (path === "/login") {
+      if (
+        path === "/accept-invite" ||
+        (path === "/login" && url.searchParams.has("mode")) ||
+        (path === "/demo" && !demo)
+      ) {
+        redirect(
+          res,
+          (path === "/accept-invite" ? "/signup" : "/login") +
+            (url.searchParams.get("challenge") === "v2" ? "?challenge=v2" : ""),
+        );
+        return;
+      }
+      if (recoveryPages.has(path.slice(1))) {
+        if (user) {
+          redirect(res, "/app/overview");
+          return;
+        }
+        if (!session) {
+          throttle("session:" + ip, 40, 60000);
+          session = createSession(res);
+        }
+        const action = Object.keys(views.recoveryTitles).find((name) => "/" + name === path);
+        const widget = captchaView(
+          captcha,
+          url.searchParams.get("challenge") === "v2",
+          session.token,
+          action.replaceAll("-", "_"),
+        );
+        render(
+          req,
+          res,
+          nonce,
+          200,
+          views.recoveryTitles[action],
+          views.recoveryPage(session.csrf, action, widget),
+          { captchaWidget: widget },
+        );
+        return;
+      }
+      if (path === "/login" || path === "/demo") {
         if (user) {
           redirect(res, "/app/overview");
           return;
@@ -976,13 +1149,17 @@ export function createApp(options = {}) {
           throttle(`session:${ip}`, 40, 60_000);
           session = createSession(res);
         }
-        const accountMode = !demo || url.searchParams.get("mode") === "account";
+        const accountMode = path === "/login";
         const widget = accountMode
-          ? captchaView(captcha, url.searchParams.get("challenge") === "v2")
+          ? captchaView(
+              captcha,
+              url.searchParams.get("challenge") === "v2",
+              session.token,
+            )
           : null;
-        const users = demo
+        const users = !accountMode
           ? store.all(
-              "SELECT id,name,role FROM users ORDER BY CASE role WHEN 'patient' THEN 1 WHEN 'caregiver' THEN 2 WHEN 'clinician' THEN 3 WHEN 'scheduler' THEN 4 WHEN 'records' THEN 5 ELSE 6 END,id",
+              "SELECT id,name,role FROM users WHERE email=id||'@example.invalid' ORDER BY CASE role WHEN 'patient' THEN 1 WHEN 'caregiver' THEN 2 WHEN 'clinician' THEN 3 WHEN 'scheduler' THEN 4 WHEN 'records' THEN 5 ELSE 6 END,id",
             )
           : [];
         render(
@@ -991,12 +1168,20 @@ export function createApp(options = {}) {
           nonce,
           200,
           accountMode ? "Sign in" : "Choose a workspace",
-          views.login(session.csrf, users, demo, accountMode, widget),
+          views.login(
+            session.csrf,
+            users,
+            demo,
+            accountMode,
+            widget,
+            "",
+            url.searchParams.get("reset") === "1",
+          ),
           { captchaWidget: widget },
         );
         return;
       }
-      if (path === "/accept-invite") {
+      if (path === "/signup") {
         if (user) {
           redirect(res, "/app/overview");
           return;
@@ -1008,14 +1193,21 @@ export function createApp(options = {}) {
         const widget = captchaView(
           captcha,
           url.searchParams.get("challenge") === "v2",
+          session.token,
+          "signup",
         );
         render(
           req,
           res,
           nonce,
           200,
-          "Accept invitation",
-          views.acceptInvite(session.csrf, widget),
+          "Sign up",
+          views.acceptInvite(
+            session.csrf,
+            widget,
+            "",
+            url.searchParams.get("resent") === "1",
+          ),
           { captchaWidget: widget },
         );
         return;
@@ -1027,7 +1219,7 @@ export function createApp(options = {}) {
         }
         const pending = session && verification.get(session);
         if (!pending) {
-          redirect(res, "/login?mode=account");
+          redirect(res, "/login");
           return;
         }
         render(
@@ -1045,6 +1237,15 @@ export function createApp(options = {}) {
         return;
       }
       if (path === "/app" || path.startsWith("/app/")) {
+        if (path === "/app/") path = "/app";
+        if (
+          path.startsWith("/app/") &&
+          !Object.hasOwn(pageViews, path.slice(5)) &&
+          !/^\/app\/(?:export-account$|(?:attachment|export)\/[^/]+$|consultation\/[^/]+(?:\/state)?$)/.test(
+            path,
+          )
+        )
+          throw new Problem(404, "Workspace page not found.");
         if (!user) {
           redirect(res, "/login");
           return;
@@ -1250,21 +1451,45 @@ export function createApp(options = {}) {
       }
       const status = error instanceof Problem ? error.status : 500;
       if (status === 500) console.error("Request failed:", error.message);
-      if (status === 429) res.setHeader("Retry-After", "60");
+      if (status === 429)
+        res.setHeader("Retry-After", String(error.retryAfter ?? 60));
       const failedAction = path.startsWith("/action/") ? path.slice(8) : "";
+      if (
+        session &&
+        !user &&
+        error instanceof Problem &&
+        recoveryPages.has(failedAction)
+      ) {
+        const widget = captchaView(
+          captcha,
+          false,
+          session.token,
+          failedAction.replaceAll("-", "_"),
+        );
+        render(
+          req,
+          res,
+          nonce,
+          status,
+          views.recoveryTitles[failedAction],
+          views.recoveryPage(session.csrf, failedAction, widget, error.message),
+          { captchaWidget: widget },
+        );
+        return;
+      }
       if (
         session &&
         !user &&
         error instanceof Problem &&
         failedAction === "accept-invite"
       ) {
-        const widget = captchaView(captcha, false);
+        const widget = captchaView(captcha, false, session.token, "signup");
         render(
           req,
           res,
           nonce,
           status,
-          "Accept invitation",
+          "Sign up",
           views.acceptInvite(session.csrf, widget, error.message),
           { captchaWidget: widget },
         );
@@ -1295,7 +1520,7 @@ export function createApp(options = {}) {
         error instanceof Problem &&
         failedAction === "password-login"
       ) {
-        const widget = captchaView(captcha, false);
+        const widget = captchaView(captcha, false, session.token);
         render(
           req,
           res,
@@ -1353,6 +1578,6 @@ if (
   app.server.listen(app.port, app.host, () =>
     console.log(`Careplank is available at ${app.origin}`),
   );
-  for (const signal of ["SIGINT", "SIGTERM"])
+  for (const signal of ["SIGINT", "SIGTERM", "disconnect"])
     process.once(signal, () => app.server.close(() => process.exit(0)));
 }

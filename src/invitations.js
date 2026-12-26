@@ -1,9 +1,5 @@
-import {
-  createHmac,
-  randomInt,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { newCode, codeProof } from "./codes.js";
 import {
   emailValue,
   passwordHash,
@@ -16,10 +12,16 @@ import { CODE_TTL } from "./auth.js";
 
 export function createInvitations(
   store,
-  { deliver, secret, demo, clock = Date.now },
+  { deliver, secret, proof = codeProof(secret), demo, clock = Date.now },
 ) {
-  const digest = (id, code) =>
-    createHmac("sha256", secret).update(`invite:${id}:${code}`).digest();
+  const context = (row) => [
+    "signup",
+    row.id,
+    row.email,
+    row.clinic,
+    row.role,
+    row.expires,
+  ];
   async function issue(admin, data) {
     requireValue(
       admin.role === "admin" && !store.isSuspended(admin.id),
@@ -41,7 +43,7 @@ export function createInvitations(
     );
     const id = randomUUID(),
       created = clock();
-    let code = randomInt(1_000_000).toString().padStart(6, "0");
+    let code = newCode();
     store.tx(() => {
       requireValue(
         !store.get("SELECT id FROM users WHERE email=?", email),
@@ -60,13 +62,8 @@ export function createInvitations(
           429,
           "Wait one minute before issuing another invitation.",
         );
-        while (
-          timingSafeEqual(
-            Buffer.from(prior.digest, "hex"),
-            digest(prior.id, code),
-          )
-        )
-          code = randomInt(1_000_000).toString().padStart(6, "0");
+        while (proof.matches(context(prior), code, prior.digest))
+          code = newCode();
       }
       store.run("DELETE FROM invitations WHERE email=?", email);
       store.run(
@@ -77,7 +74,10 @@ export function createInvitations(
         admin.clinic,
         name,
         role,
-        digest(id, code).toString("hex"),
+        proof.seal(
+          ["signup", id, email, admin.clinic, role, created + CODE_TTL],
+          code,
+        ),
         created,
         created + CODE_TTL,
       );
@@ -115,14 +115,7 @@ export function createInvitations(
         invite.attempts >= 5
       )
         return "This invitation is invalid or expired.";
-      if (
-        typeof data.code !== "string" ||
-        !/^\d{6}$/.test(data.code) ||
-        !timingSafeEqual(
-          Buffer.from(invite.digest, "hex"),
-          digest(invite.id, data.code),
-        )
-      ) {
+      if (!proof.matches(context(invite), data.code, invite.digest)) {
         store.run(
           "UPDATE invitations SET attempts=attempts+1 WHERE id=?",
           invite.id,
@@ -151,5 +144,19 @@ export function createInvitations(
     });
     if (result) throw new Problem(400, result);
   }
-  return { issue, accept };
+  async function resend(email) {
+    const invite = store.get(
+      "SELECT * FROM invitations WHERE email=? AND sent=1 AND expires>?",
+      email,
+      clock(),
+    );
+    if (!invite || clock() - invite.created < 60000) return;
+    const admin = store.get(
+      "SELECT * FROM users WHERE id=? AND clinic=? AND role='admin'",
+      invite.inviter,
+      invite.clinic,
+    );
+    if (admin && !store.isSuspended(admin.id)) await issue(admin, invite);
+  }
+  return { issue, accept, resend };
 }

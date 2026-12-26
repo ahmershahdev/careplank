@@ -7,14 +7,14 @@ import {
 import { readFileSync } from "node:fs";
 
 async function signIn(page, name = "Patient Alex Morgan") {
-  await page.goto("/login");
+  await page.goto("/demo");
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page).toHaveURL("/app/overview");
 }
 test("glacier account login, password controls and email verification", async ({
   page,
 }) => {
-  await page.goto("/login?mode=account");
+  await page.goto("/login");
   await expect(
     page.getByRole("heading", { name: "Welcome back." }),
   ).toBeVisible();
@@ -22,7 +22,7 @@ test("glacier account login, password controls and email verification", async ({
   await page
     .locator("#account-password")
     .fill("browser-synthetic-password-2026");
-  await expect(page.locator("#strength-label")).toHaveText("Good");
+  await expect(page.locator("#strength-label")).toHaveCount(0);
   await page.getByRole("button", { name: "Show password" }).click();
   await expect(page.locator("#account-password")).toHaveAttribute(
     "type",
@@ -37,6 +37,7 @@ test("glacier account login, password controls and email verification", async ({
     path: "test-results/glacier-login.png",
     fullPage: true,
   });
+  await page.getByRole("checkbox", { name: /human/ }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL("/verify-email");
   await expect(
@@ -128,9 +129,9 @@ test("desktop patient journey and accessible navigation", async ({ page }) => {
   await page.getByRole("button", { name: "Mark complete" }).first().click();
   await expect(page.getByText("Completed", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Theme:/ }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: /Theme:/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: /Theme:/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(errors).toEqual([]);
 });
 test("mobile layout stays within viewport and navigation works", async ({
@@ -164,6 +165,16 @@ test("clinician and administrator have scoped workspace tools", async ({
   page,
 }) => {
   await signIn(page, "Clinician Dr. Maya Chen");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const name = page.getByLabel("Professional name");
+  const originalName = await name.inputValue();
+  for (const next of ["Dr. Maya L. Chen", originalName]) {
+    await name.fill(next);
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(page.getByText("Profile saved.")).toBeVisible();
+    await page.reload();
+    await expect(name).toHaveValue(next);
+  }
   await page.getByRole("link", { name: "Health records", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).count();
   await page.getByLabel("Document title").fill("Browser clinician note");
@@ -171,6 +182,7 @@ test("clinician and administrator have scoped workspace tools", async ({
   await page.getByRole("button", { name: "Save record" }).click();
   await expect(page.getByText("Browser clinician note")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("link", { name: "Open demo workspace" }).click();
   await page
     .getByRole("button", { name: "Administrator Casey Wilson", exact: true })
     .click();
@@ -254,4 +266,117 @@ test("offline navigation displays a safe fallback without private data", async (
   await expect(
     page.getByRole("heading", { name: "Hello, Alex." }),
   ).toBeVisible();
+});
+
+test("care guides, pull switch and missing pages work with keyboard and pointer", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  const toggle = page.locator("#theme-toggle");
+  const box = await toggle.boundingBox();
+  await page.mouse.move(box.x + box.width - 15, box.y + box.height);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 15, box.y + box.height + 44, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(toggle).toHaveAttribute("data-dark", "true");
+  await page.reload();
+  await expect(toggle).toHaveAttribute("data-dark", "true");
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("data-dark", "false");
+  for (const [id, role] of [
+    ["calendar", "Receptionist"],
+    ["messages", "Medical assistant"],
+    ["records", "Records clerk"],
+    ["heart", "Pharmacist"],
+  ]) {
+    const panel = page.locator("#guide-" + id);
+    if (!(await panel.evaluate((el) => el.open)))
+      await panel.locator("summary").press("Enter");
+    await expect(panel.locator("strong")).toHaveText(role);
+    await expect(panel.locator("p")).toBeVisible();
+    await expect(page.locator(".guide-stage .present")).toHaveAttribute(
+      "data-staff",
+      id,
+    );
+  }
+  await page.locator("#guide-heart summary").click();
+  await expect(page.locator("#guide-heart p")).toBeHidden();
+  for (const path of ["/missing-route", "/app/missing-route"]) {
+    const response = await page.goto(path);
+    expect(response.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: /Page not found/ }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Back to home" }).click();
+    await expect(page).toHaveURL("/");
+  }
+});
+
+test("administrators filter clinic accounts by role and specialty", async ({
+  page,
+}) => {
+  await signIn(page, "Administrator Casey Wilson");
+  await page.getByRole("link", { name: "People", exact: true }).click();
+  await page.getByRole("button", { name: "Doctors", exact: true }).click();
+  await page.getByLabel("Find a person").fill("Cardiology");
+  await expect(page.locator("[data-role]:visible")).toHaveCount(1);
+  await expect(page.locator("[data-role]:visible")).toContainText(
+    "Dr. Elias Brooks",
+  );
+  await page.getByLabel("Find a person").clear();
+  await page.getByRole("button", { name: "Patients", exact: true }).click();
+  await expect(page.locator('[data-role="clinician"]:visible')).toHaveCount(0);
+  await expect(
+    page.locator('[data-role="patient"]:visible').first(),
+  ).toBeVisible();
+});
+
+test("invited patient signs up, resets their password and verifies a new login", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const email = "invited-browser@example.invalid";
+  const code = () =>
+    JSON.parse(readFileSync("test-results/email-fixture.json", "utf8")).code;
+  await signIn(page, "Administrator Casey Wilson");
+  await page.goto("/app/operations");
+  await page.getByLabel("Full name").fill("Synthetic Patient");
+  await page.getByLabel("Invited email address").fill(email);
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await expect(page.getByText("Invitation code sent.")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("link", { name: "Sign up", exact: true }).click();
+  await expect(page).toHaveURL("/signup");
+  await page.getByLabel("Invited email address").fill(email);
+  await page.getByLabel("Invitation code").fill(code());
+  await page
+    .locator("#account-password")
+    .fill("first synthetic browser password!");
+  await page.getByRole("checkbox", { name: /human/ }).check();
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await expect(page).toHaveURL("/app/overview");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("checkbox", { name: /human/ }).check();
+  await page.getByRole("button", { name: "Send reset code" }).click();
+  await expect(page).toHaveURL("/reset-password");
+  await expect(page.locator(".password-strength")).toHaveCount(0);
+  await page.getByLabel("Reset code").fill(code());
+  const password = "replacement synthetic browser password!";
+  await page.locator("#account-password").fill(password);
+  await page.getByRole("checkbox", { name: /human/ }).check();
+  await page.getByRole("button", { name: "Update password" }).click();
+  await expect(page.getByText(/Password updated/)).toBeVisible();
+  await page.getByLabel("Email address").fill(email);
+  await page.locator("#account-password").fill(password);
+  await page.getByRole("checkbox", { name: /human/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL("/verify-email");
+  await page.getByLabel("Verification code").fill(code());
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
+  await expect(page).toHaveURL("/app/overview");
 });

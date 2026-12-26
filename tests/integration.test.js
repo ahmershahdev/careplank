@@ -1,8 +1,11 @@
-﻿import { test, beforeEach, afterEach } from "node:test";
+﻿import { fork } from "node:child_process";
+import { once } from "node:events";
+import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { createApp } from "../src/server.js";
-import { openStore } from "../src/store.js";
+import { codeProof, signingKey } from "../src/codes.js";
+import { databaseLocation, openStore } from "../src/store.js";
 import {
   captchaSettings,
   captchaView,
@@ -10,17 +13,35 @@ import {
   emailDelivery,
   verificationSecret,
 } from "../src/auth.js";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 let app, base, mail, clockOffset, scanVerdict;
+const testCaptcha = captchaSettings({
+  RECAPTCHA_MODE: "v2",
+  RECAPTCHA_V2_SITE_KEY: "fixture-site",
+  RECAPTCHA_V2_SECRET_KEY: randomUUID(),
+});
 const origin = "http://127.0.0.1:3000";
 test("persistent database can be restarted and restored from a consistent snapshot", () => {
   const directory = mkdtempSync(join(tmpdir(), "careplank-"));
   try {
     const database = join(directory, "live.sqlite"),
       snapshot = join(directory, "snapshot.sqlite");
+    const context = ["signup", randomUUID(), "synthetic@example.invalid"];
+    const secret = verificationSecret(database);
+    const proof = codeProof(secret, signingKey(database)).seal(
+      context,
+      "073619",
+    );
+    const restoredProof = codeProof(secret, signingKey(database));
+    assert.equal(restoredProof.matches(context, "073619", proof), true);
+    assert.equal(
+      restoredProof.matches(["reset", ...context.slice(1)], "073619", proof),
+      false,
+    );
+    assert.equal(restoredProof.matches(context, "073618", proof), false);
     let store = openStore(database);
     assert.deepEqual(
       verificationSecret(database),
@@ -60,7 +81,13 @@ beforeEach(async () => {
       mail.push(message);
     },
     clock: () => Date.now() + clockOffset,
-    captcha: captchaSettings({ RECAPTCHA_MODE: "off" }),
+    captcha: testCaptcha,
+    captchaFetch: async () =>
+      Response.json({
+        success: true,
+        hostname: "127.0.0.1",
+        challenge_ts: new Date().toISOString(),
+      }),
     attachmentScanner: async () => {
       if (scanVerdict === "Offline")
         throw new Error("Local test scanner unavailable");
@@ -70,6 +97,23 @@ beforeEach(async () => {
   await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${app.server.address().port}`;
 });
+test("older Android WebViews receive an unlayered stylesheet with its own URL", async () => {
+  async function stylesheet(version) {
+    const response = await fetch(base + "/", {
+      headers: { "user-agent": "Android 11; wv Chrome/" + version + ".0" },
+    });
+    return (await response.text()).match(/rel="stylesheet" href="([^"]+)"/)[1];
+  }
+  const legacy = await stylesheet(83);
+  const modern = await stylesheet(120);
+  assert.notEqual(legacy, modern);
+  const css = await (await fetch(base + legacy)).text();
+  assert.doesNotMatch(css, /@layer/);
+  assert.match(css, /@font-face/);
+  assert.match(css, /\.local-check/);
+  assert.match(await (await fetch(base + modern)).text(), /@layer/);
+});
+
 test("HTTP attachment upload, CSRF, quarantine retrieval, retry and revoked access", async () => {
   const clinician = await client("clinician"),
     patient = await client("patient"),
@@ -84,6 +128,15 @@ test("HTTP attachment upload, CSRF, quarantine retrieval, retry and revoked acce
     "x-attachment-name": "note.txt",
     "x-request-id": randomUUID(),
   };
+  const { "x-attachment-name": ignored, ...noName } = headers;
+  const missingName = await clinician.request("/action/attachment-upload", {
+    method: "POST",
+    headers: noName,
+    duplex: "half",
+    body: new Blob(["Synthetic test"]).stream(),
+  });
+  assert.equal(missingName.status, 400);
+  assert.equal((await clinician.post("signal")).status, 400);
   const upload = (c, changes = {}, body = "Synthetic file") =>
     c.request("/action/attachment-upload", {
       method: "POST",
@@ -170,7 +223,20 @@ async function client(id) {
         origin,
         ...headers,
       },
-      body: new URLSearchParams({ csrf, request_id: randomUUID(), ...data }),
+      body: new URLSearchParams({
+        csrf,
+        request_id: randomUUID(),
+        ...([
+          "password-login",
+          "accept-invite",
+          "forgot-password",
+          "reset-password",
+          "resend-invitation",
+        ].includes(action)
+          ? { captcha_token: "fixture", captcha_version: "v2" }
+          : {}),
+        ...data,
+      }),
     });
   }
   if (id) {
@@ -276,7 +342,7 @@ test("HTTP public route variants, redirect targets and validation errors", async
   assert.equal((await c.request("/", { method: "DELETE" })).status, 405);
   assert.equal(
     (await c.request("/verify-email")).headers.get("location"),
-    "/login?mode=account",
+    "/login",
   );
   assert.equal((await c.request("/app")).headers.get("location"), "/login");
   const patient = await client("patient");
@@ -316,7 +382,7 @@ test("clinic invitation proves account email ownership and cannot be replayed", 
   assert.equal(mail.at(-1).purpose, "invitation");
   const code = mail.at(-1).code;
   assert.match(
-    (await invited.request("/accept-invite")).body,
+    (await invited.request("/signup")).body,
     /Accept your invitation/,
   );
   assert.equal(
@@ -423,11 +489,25 @@ test("hosted credential mode rejects open demo access and HTTPS headers use secu
       demo: true,
     }),
   );
+  for (const demo of [false, true]) {
+    assert.throws(
+      () =>
+        createApp({
+          database: ":memory:",
+          host: "127.0.0.1",
+          origin: "https://example.invalid",
+          demo,
+          captcha: captchaSettings({}, true),
+        }),
+      /required/,
+    );
+  }
   const secureApp = createApp({
     database: ":memory:",
     host: "127.0.0.1",
     origin: "https://example.invalid",
     demo: false,
+    captcha: testCaptcha,
   });
   await new Promise((resolve) =>
     secureApp.server.listen(0, "127.0.0.1", resolve),
@@ -1053,6 +1133,21 @@ test("Resend adapter constructs an authenticated idempotent transactional email"
   assert.match(body.text, /042197/);
   assert.match(body.text, /10 minutes/);
   assert.deepEqual(body.to, ["patient@example.invalid"]);
+  for (const [purpose, title] of [
+    ["reset", "password reset"],
+    ["invitation", "invitation"],
+  ]) {
+    await deliver({
+      recipient: "patient@example.invalid",
+      code: "042197",
+      id: randomUUID(),
+      purpose,
+    });
+    const envelope = JSON.parse(request.options.body);
+    assert.ok(envelope.subject.includes(title));
+    assert.match(envelope.html, /042197/);
+    assert.match(envelope.text, /10 minutes/);
+  }
 });
 test("adaptive reCAPTCHA renders only public configuration and challenges a low v3 score with v2", async () => {
   await new Promise((resolve) => app.server.close(resolve));
@@ -1088,7 +1183,7 @@ test("adaptive reCAPTCHA renders only public configuration and challenges a low 
   const password = "captcha-fixture-password-2026";
   await app.store.provision("patient", password);
   const c = await client();
-  const login = await c.request("/login?mode=account");
+  const login = await c.request("/login");
   assert.match(login.body, /fixture-public-v3/);
   assert.ok(!login.body.includes(v2Secret) && !login.body.includes(v3Secret));
   assert.match(
@@ -1099,14 +1194,29 @@ test("adaptive reCAPTCHA renders only public configuration and challenges a low 
     login.headers.get("content-security-policy"),
     /unsafe-inline|unsafe-eval/,
   );
+  for (const [action, path] of [
+    ["accept-invite", "signup"],
+    ["forgot-password", "forgot-password"],
+    ["reset-password", "reset-password"],
+    ["resend-invitation", "resend-invitation"],
+  ]) {
+    const response = await c.post(action, {
+      captcha_version: "v3",
+      captcha_token: "fixture-token",
+    });
+    assert.equal(
+      response.headers.get("location"),
+      "/" + path + "?challenge=v2",
+    );
+  }
   const low = await c.post("password-login", {
     email: "patient@example.invalid",
     password,
     captcha_version: "v3",
     captcha_token: "fixture-token",
   });
-  assert.equal(low.headers.get("location"), "/login?mode=account&challenge=v2");
-  const fallback = await c.request("/login?mode=account&challenge=v2");
+  assert.equal(low.headers.get("location"), "/login?challenge=v2");
+  const fallback = await c.request("/login?challenge=v2");
   assert.match(fallback.body, /fixture-public-v2/);
   assert.ok(
     !fallback.body.includes(v2Secret) && !fallback.body.includes(v3Secret),
@@ -1126,6 +1236,13 @@ test("adaptive reCAPTCHA renders only public configuration and challenges a low 
 });
 test("rate limits, duplicate fields, form type and payload size are enforced", async () => {
   const c = await client();
+  const chunked = await c.request("/action/login", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", origin },
+    duplex: "half",
+    body: new Blob(["x".repeat(65537)]).stream(),
+  });
+  assert.equal(chunked.status, 413);
   const invalid = await c.request("/action/login", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", origin },
@@ -1222,4 +1339,398 @@ test("consultation signaling requires participant role and readiness and is remo
       .signal,
     null,
   );
+});
+
+test("signed password recovery is session-bound, single-use and revokes previous sessions", async () => {
+  const email = "patient@example.invalid",
+    password = "Synthetic replacement G7!93",
+    account = { email };
+  await app.store.provision("patient", "Old synthetic password 277!");
+  const signedIn = await client("patient"),
+    c = await client(),
+    other = await client();
+  for (const path of [
+    "/login",
+    "/signup",
+    "/forgot-password",
+    "/reset-password",
+    "/resend-invitation",
+  ]) {
+    const page = await c.request(path);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get("cache-control"), /no-store/);
+    assert.equal(page.body.includes("strength-label"), path === "/signup");
+    assert.equal(page.body.includes("/assets/password."), path === "/signup");
+  }
+  assert.equal(
+    (await c.request("/accept-invite")).headers.get("location"),
+    "/signup",
+  );
+  assert.equal(
+    (await c.request("/login?mode=account")).headers.get("location"),
+    "/login",
+  );
+  assert.equal(
+    (await c.post("forgot-password", { ...account, website: "bot" })).status,
+    403,
+  );
+  assert.equal(
+    (await c.post("forgot-password", { ...account, csrf: "invalid" })).status,
+    403,
+  );
+  assert.equal(
+    (
+      await c.post("forgot-password", { email: "unknown@example.invalid" })
+    ).headers.get("location"),
+    "/reset-password",
+  );
+  assert.equal(mail.length, 0);
+  await c.post("forgot-password", account);
+  assert.equal(mail[0].purpose, "reset");
+  await c.post("forgot-password", account);
+  assert.equal(mail.length, 1);
+  clockOffset = 61000;
+  await c.post("forgot-password", account);
+  const code = mail[1].code;
+  assert.notEqual(code, mail[0].code);
+  assert.equal(
+    (await other.post("reset-password", { code, password })).status,
+    400,
+  );
+  assert.equal(
+    (await c.post("reset-password", { code: mail[0].code, password })).status,
+    400,
+  );
+  assert.equal((await c.post("verify-email", { code })).status, 400);
+  const results = await Promise.all([
+    c.post("reset-password", { code, password }),
+    c.post("reset-password", { code, password }),
+  ]);
+  assert.equal(results.filter((r) => r.status === 303).length, 1);
+  assert.equal(
+    (await signedIn.request("/app/overview")).headers.get("location"),
+    "/login",
+  );
+  assert.equal(
+    (await other.post("password-login", { email, password })).headers.get(
+      "location",
+    ),
+    "/verify-email",
+  );
+  assert.equal(app.store.get("SELECT count(*) n FROM password_resets").n, 0);
+});
+test("recovery expiry, attempt and address limits are enforced", async () => {
+  const c = await client(),
+    email = "patient@example.invalid",
+    password = "Synthetic test password 29!";
+  await app.store.provision("patient", password);
+  await c.post("forgot-password", { email });
+  const first = mail[0].code;
+  for (let i = 0; i < 5; i++)
+    assert.equal(
+      (await c.post("reset-password", { code: "x", password })).status,
+      400,
+    );
+  assert.equal(
+    (await c.post("reset-password", { code: first, password })).status,
+    400,
+  );
+  clockOffset = 61000;
+  await c.post("forgot-password", { email });
+  clockOffset += 600000;
+  assert.equal(
+    (await c.post("reset-password", { code: mail.at(-1).code, password }))
+      .status,
+    400,
+  );
+  for (let i = 0; i < 2; i++) await c.post("forgot-password", { email });
+  assert.equal((await c.post("forgot-password", { email })).status, 429);
+});
+test("only active clinic invitations can be resent, replacing the previous signed code", async () => {
+  const admin = await client("admin"),
+    c = await client(),
+    email = "invitecheck@example.invalid",
+    password = "Synthetic test password 49!";
+  await c.post("resend-invitation", { email });
+  assert.equal(mail.length, 0);
+  await admin.post("invite", { email, name: "Test Invite", role: "patient" });
+  clockOffset = 61000;
+  await c.post("resend-invitation", { email });
+  assert.equal(mail.length, 2);
+  assert.equal(
+    (await c.post("accept-invite", { email, password, code: mail[0].code }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await c.post("accept-invite", { email, password, code: mail[1].code }))
+      .status,
+    303,
+  );
+});
+
+test("first visits, cached assets and authenticated page redirects", async () => {
+  const c = await client();
+  for (const path of ["/signup", "/forgot-password"]) {
+    const response = await fetch(base + path);
+    assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+    assert.match(await response.text(), /captcha-widget/);
+  }
+  assert.ok((await c.request("/demo")).body.includes("Choose your workspace"));
+  assert.equal(
+    (await c.request("/accept-invite?challenge=v2")).headers.get("location"),
+    "/signup?challenge=v2",
+  );
+  assert.match(
+    (await c.request("/sw.js")).headers.get("cache-control"),
+    /no-cache/,
+  );
+  assert.equal(
+    (await c.request("/images/doctor.webp")).headers.get("content-encoding"),
+    null,
+  );
+  const css = (await c.request("/")).body.match(
+    /\/assets\/styles\.[a-f0-9]+\.css/,
+  )[0];
+  for (const [accept, encoding] of [
+    ["br, gzip;q=0.5", "br"],
+    ["identity", null],
+    ["gzip;q=1, br;q=0.1", "gzip"],
+  ]) {
+    const file = await c.request(css, {
+      headers: { "accept-encoding": accept },
+    });
+    assert.equal(file.headers.get("content-encoding"), encoding);
+    assert.match(file.headers.get("cache-control"), /immutable/);
+  }
+  assert.equal((await c.post("login")).status, 400);
+  assert.equal((await c.post("password-login")).status, 401);
+  const signed = await client("patient");
+  for (const path of [
+    "/app/",
+    "/signup",
+    "/forgot-password",
+    "/verify-email",
+  ]) {
+    assert.equal(
+      (await signed.request(path)).headers.get("location"),
+      "/app/overview",
+    );
+  }
+  assert.match(
+    (await signed.request("/app/profile?notice=profile")).body,
+    /Profile saved/,
+  );
+  await signed.request("/app/records");
+  await signed.request("/app/records");
+  assert.equal(
+    app.store.get(
+      "SELECT count(*) n FROM audit WHERE actor='patient' AND action='records.view'",
+    ).n,
+    1,
+  );
+  app.maintenance(Date.now() + 3600001);
+});
+
+test("local demo requires the form challenge before sending any email", async () => {
+  await new Promise((resolve) => app.server.close(resolve));
+  app = createApp({
+    database: ":memory:",
+    demo: true,
+    origin,
+    captcha: captchaSettings({}, true),
+    emailDelivery: async (data) => mail.push(data),
+  });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  base = "http://127.0.0.1:" + app.server.address().port;
+  const c = await client(),
+    account = {
+      email: "patient@example.invalid",
+      password: "Synthetic test account 45!",
+    };
+  await app.store.provision("patient", account.password);
+  for (const action of [
+    "password-login",
+    "accept-invite",
+    "resend-invitation",
+    "forgot-password",
+    "reset-password",
+  ]) {
+    const response = await c.post(action, { ...account, captcha_token: "" });
+    assert.equal(response.status, 403);
+    assert.match(response.body, /local-check/);
+  }
+  const page = await c.request("/login");
+  assert.doesNotMatch(page.body, /google.com\/recaptcha/);
+  const token = page.body.match(
+    /name="captcha_token" required value="([^"]+)"/,
+  )[1];
+  const payload = { ...account, captcha_token: token };
+  assert.equal(mail.length, 0);
+  assert.equal((await c.post("password-login", payload)).status, 303);
+  assert.equal((await c.post("password-login", payload)).status, 403);
+  assert.equal(mail.length, 1);
+});
+
+test("local container configuration, isolated outbox and required email verification", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "careplank-runtime-"));
+  const cwd = process.cwd();
+  const env = { ...process.env };
+  let container;
+  try {
+    process.chdir(dir);
+    for (const key of [
+      "EMAIL_OUTBOX_PATH",
+      "RESEND_API_KEY",
+      "RESEND_FROM_EMAIL",
+      "RECAPTCHA_MODE",
+      "DEMO_MODE",
+      "APP_ORIGIN",
+    ])
+      delete process.env[key];
+    process.env.DATABASE_PATH = join(dir, "local.sqlite");
+    process.env.LOCAL_CONTAINER_DEMO = "true";
+    process.env.DEMO_MODE = "true";
+    process.env.APP_ORIGIN = origin;
+    container = createApp({ host: "0.0.0.0", port: 0 });
+    await new Promise((resolve) =>
+      container.server.listen(0, "127.0.0.1", resolve),
+    );
+    base = "http://127.0.0.1:" + container.server.address().port;
+    await container.store.provision(
+      "patient",
+      "Synthetic testing fixture 2026",
+    );
+    const c = await client();
+    const login = await c.request("/login");
+    const captcha_token = login.body.match(
+      /name="captcha_token" required value="([^"]+)"/,
+    )[1];
+    assert.equal(
+      (
+        await c.post("password-login", {
+          email: "patient@example.invalid",
+          password: "Synthetic testing fixture 2026",
+          captcha_token,
+        })
+      ).status,
+      303,
+    );
+    assert.equal(readdirSync("runtime/email-outbox").length, 1);
+    assert.equal(
+      (await c.request("/app/overview")).headers.get("location"),
+      "/login",
+    );
+    delete process.env.DEMO_MODE;
+    delete process.env.APP_ORIGIN;
+    delete process.env.LOCAL_CONTAINER_DEMO;
+    const loopback = createApp({
+      host: "127.0.0.1",
+      port: 4310,
+      database: ":memory:",
+    });
+    assert.equal(loopback.origin, "http://127.0.0.1:4310");
+    loopback.server.close();
+  } finally {
+    if (container)
+      await new Promise((resolve) => container.server.close(resolve));
+    process.chdir(cwd);
+    for (const key of [
+      "APP_ORIGIN",
+      "DEMO_MODE",
+      "DATABASE_PATH",
+      "LOCAL_CONTAINER_DEMO",
+      "EMAIL_OUTBOX_PATH",
+      "RESEND_API_KEY",
+      "RESEND_FROM_EMAIL",
+      "RECAPTCHA_MODE",
+    ]) {
+      if (env[key] === undefined) delete process.env[key];
+      else process.env[key] = env[key];
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("renderer failures show a private generic error and keep diagnostic details out of the page", async (t) => {
+  const c = await client("patient");
+  const logged = t.mock.method(console, "error", () => {});
+  t.mock.method(app.store, "get", () => {
+    throw new Error("Fixture database unavailable");
+  });
+  const result = await c.request("/app/overview");
+  assert.equal(result.status, 500);
+  assert.doesNotMatch(result.body, /Fixture database/);
+  assert.match(result.headers.get("cache-control"), /no-store/);
+  assert.equal(logged.mock.callCount(), 1);
+});
+
+test("a standalone local server starts and closes with its parent", async () => {
+  assert.match(databaseLocation({}), /runtime[\\/]careplank\.sqlite$/);
+  const child = fork(new URL("../src/server.js", import.meta.url), [], {
+    silent: true,
+    execArgv: [],
+    env: {
+      ...process.env,
+      PORT: "0",
+      HOST: "127.0.0.1",
+      APP_ORIGIN: "http://127.0.0.1",
+      DATABASE_PATH: ":memory:",
+      DEMO_MODE: "true",
+      RECAPTCHA_MODE: "local",
+    },
+  });
+  const exited = once(child, "exit");
+  try {
+    const [line] = await Promise.race([once(child.stdout, "data"), exited]);
+    assert.match(String(line), /Careplank is available/);
+  } finally {
+    if (child.connected) child.disconnect();
+    const [code] = await exited;
+    assert.equal(code, 0);
+  }
+});
+test("static file negotiation handles missing headers and exhausted rate-limit storage safely", async () => {
+  const isolated = createApp({
+    demo: true,
+    host: "127.0.0.1",
+    database: ":memory:",
+    limiterCapacity: 1,
+  });
+  try {
+    const [handle] = isolated.server.listeners("request");
+    const headers = new Map();
+    const req = { method: "GET", url: "/favicon.svg", socket: {}, headers: {} };
+    let payload;
+    const res = {
+      setHeader: (key, value) => headers.set(key, value),
+      removeHeader: (key) => headers.delete(key),
+      end: (body) => {
+        payload = body;
+      },
+    };
+    await handle(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(headers.has("Content-Encoding"), false);
+    assert.match(payload.toString(), /<svg/);
+    await handle({ ...req, url: "/health" }, res);
+    assert.equal(res.statusCode, 503);
+    assert.match(payload.toString(), /Server is busy/);
+    // A transport failure after headers are flushed must end the response without a second body.
+    let writes = 0;
+    const disconnected = {
+      ...res,
+      end(body) {
+        writes++;
+        if (body) {
+          this.headersSent = true;
+          throw new Error("Transport closed");
+        }
+      },
+    };
+    await handle(req, disconnected);
+    assert.equal(disconnected.headersSent, true);
+    assert.equal(writes, 2);
+  } finally {
+    isolated.server.close();
+  }
 });

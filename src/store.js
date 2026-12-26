@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   randomUUID,
   createHash,
@@ -9,6 +10,10 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { promisify } from "node:util";
+
+export const databaseLocation = (env = process.env) =>
+  env.DATABASE_PATH ??
+  fileURLToPath(new URL("../runtime/careplank.sqlite", import.meta.url));
 
 export const roles = {
   patient: "Patient",
@@ -149,6 +154,8 @@ export function openStore(path) {
     CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, clinic TEXT NOT NULL, name TEXT NOT NULL, UNIQUE(clinic,name));
     CREATE TABLE IF NOT EXISTS room_assignments (appointment_id TEXT PRIMARY KEY REFERENCES appointments(id), room_id TEXT NOT NULL REFERENCES rooms(id), starts TEXT NOT NULL, UNIQUE(room_id,starts));
     CREATE TABLE IF NOT EXISTS suspensions (user_id TEXT PRIMARY KEY REFERENCES users(id), actor TEXT NOT NULL REFERENCES users(id), reason TEXT NOT NULL, expires TEXT NOT NULL, created TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS auth_limits (bucket TEXT PRIMARY KEY, hits INTEGER NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS password_resets (user_id TEXT PRIMARY KEY REFERENCES credentials(user_id) ON DELETE CASCADE, session_token TEXT UNIQUE NOT NULL REFERENCES sessions(token) ON DELETE CASCADE, id TEXT UNIQUE NOT NULL, digest TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS invitations (email TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL, inviter TEXT NOT NULL REFERENCES users(id), clinic TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('patient','caregiver')), digest TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS appointments_patient ON appointments(patient_id,status);
     CREATE INDEX IF NOT EXISTS messages_inbox ON messages(recipient,sender,created);
@@ -487,6 +494,7 @@ export function openStore(path) {
         now(),
       );
       run("DELETE FROM sessions WHERE user_id=?", userId);
+      run("DELETE FROM password_resets WHERE user_id=?", userId);
       run("DELETE FROM email_challenges WHERE user_id=?", userId);
       audit("system", "credential.provision", userId);
     });
@@ -1049,11 +1057,46 @@ export function openStore(path) {
               now(),
             );
             run("DELETE FROM sessions WHERE user_id=?", id);
+            run("DELETE FROM password_resets WHERE user_id=?", id);
             run("DELETE FROM email_challenges WHERE user_id=?", id);
           } else run("DELETE FROM suspensions WHERE user_id=?", id);
           break;
         }
         case "profile": {
+          if (data.display_name !== undefined) {
+            assertRole("clinician");
+            const name = textValue(
+              data.display_name,
+              "Professional name",
+              80,
+              2,
+            ).replace(/\s+/gu, " ");
+            requireValue(
+              /^[\p{L}\p{M} .\u2019'-]+$/u.test(name) && /\p{L}/u.test(name),
+              400,
+              "Use letters and standard name punctuation.",
+            );
+            const initials = name
+              .replace(/^Dr\.? /i, "")
+              .split(" ")
+              .slice(0, 2)
+              .map((part) => Array.from(part)[0])
+              .join("")
+              .toUpperCase();
+            run(
+              "UPDATE users SET name=? WHERE id=? AND clinic=? AND role='clinician'",
+              name,
+              user.id,
+              user.clinic,
+            );
+            run(
+              "UPDATE providers SET name=?, initials=? WHERE user_id=? AND clinic=?",
+              name,
+              initials,
+              user.id,
+              user.clinic,
+            );
+          }
           const phone = textValue(data.phone ?? "", "Phone", 40, 0);
           const timezone = textValue(data.timezone, "Timezone", 80);
           try {

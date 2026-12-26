@@ -1,11 +1,27 @@
 const root = document.documentElement;
+
+function createRequestId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"));
+  for (const index of [10, 8, 6, 4]) hex.splice(index, 0, "-");
+  return hex.join("");
+}
+
+for (const type of ["contextmenu", "dragstart"]) {
+  document.addEventListener(type, (event) => {
+    if (event.target.closest("img")) event.preventDefault();
+  });
+}
 for (const form of document.querySelectorAll(".attachment-upload")) {
   const input = form.querySelector("input[type=file]"),
     button = form.querySelector("button"),
     status = form.querySelector(".attachment-status");
   let requestId;
   input.addEventListener("change", () => {
-    requestId = crypto.randomUUID();
+    requestId = createRequestId();
     status.textContent = "";
   });
   form.addEventListener("submit", async (event) => {
@@ -16,7 +32,7 @@ for (const form of document.querySelectorAll(".attachment-upload")) {
       status.textContent = "Choose a file between 1 byte and 2 MB.";
       return;
     }
-    requestId ??= crypto.randomUUID();
+    if (!requestId) requestId = createRequestId();
     button.disabled = true;
     status.textContent = "Uploading to quarantine and scanning…";
     const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
@@ -42,15 +58,17 @@ for (const form of document.querySelectorAll(".attachment-upload")) {
       });
       if (!response.ok)
         throw new Error(
-          `Upload failed (${response.status}). Check the file type, size and access.`,
+          response.status === 415
+            ? "The file is damaged or its format does not match its name. Export a fresh copy and try again."
+            : `Upload failed (${response.status}). Check the file type, size and access.`,
         );
       const result = await response.json();
-      status.textContent =
-        result.status === "Clean"
-          ? "File scanned successfully."
-          : result.status === "Rejected"
-            ? "File rejected by the scanner."
-            : "File remains quarantined until scanning is available.";
+      if (result.status === "Rejected") {
+        status.textContent =
+          "Blocked by the scanner. The file was discarded. Choose a different file.";
+        input.value = "";
+        return;
+      }
       // Re-render server-authorized attachment metadata after the mutation.
       window.location.reload();
     } catch (error) {
@@ -93,22 +111,15 @@ passwordToggle?.addEventListener("click", () => {
   passwordToggle.querySelector(".eye-closed").hidden = !reveal;
 });
 const strength = document.querySelector(".password-strength");
-password?.addEventListener("input", () => {
+function updateStrength() {
   const value = password.value;
-  // Length and variety provide a local usability hint, not a password breach check.
-  let score = 0;
-  if (value.length) score = 1;
-  if (value.length >= 10) score = 2;
-  if (value.length >= 14) score = 3;
-  if (
-    value.length >= 18 &&
-    /[a-z]/.test(value) &&
-    /[A-Z]/.test(value) &&
-    /\d|[^\w\s]/.test(value)
-  )
-    score = 4;
-  if (/^(.)\1+$/.test(value) || /^(password|123456|qwerty)/i.test(value))
-    score = Math.min(score, 1);
+  const result =
+    value &&
+    window.zxcvbn?.(value, [
+      "careplank",
+      password.form.elements.email?.value.split("@")[0] || "clinic",
+    ]);
+  const score = result ? Math.max(1, result.score) : 0;
   strength.dataset.strength = String(score);
   strength.querySelector("#strength-label").textContent = [
     "Password strength",
@@ -117,7 +128,27 @@ password?.addEventListener("input", () => {
     "Good",
     "Strong",
   ][score];
-});
+  const tooShort =
+    value.length < 14 && password.autocomplete === "new-password";
+  strength.querySelector("#strength-hint").textContent = !value
+    ? ""
+    : tooShort
+      ? "Use at least 14 characters."
+      : !result
+        ? "Estimate unavailable."
+        : result.feedback.warning ||
+          result.feedback.suggestions[0] ||
+          "Estimated on this device.";
+}
+if (password && strength) {
+  let timer;
+  password.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(updateStrength, 90);
+  });
+  window.addEventListener("pageshow", updateStrength);
+  updateStrength();
+}
 const captchaArea = document.querySelector(".captcha-area");
 if (captchaArea) {
   const form = captchaArea.closest("form");
@@ -200,14 +231,18 @@ if (captchaArea) {
         );
       const response =
         captchaVersion === "v3"
-          ? await api.execute(widgetId, { action: "login" })
+          ? await api.execute(widgetId, { action: captchaArea.dataset.action })
           : api.getResponse(widgetId);
       if (!response)
         throw new Error("Complete human verification before continuing.");
       form.elements.captcha_token.value = response;
+      // A cached widget can resolve before the original submit event finishes.
+      await new Promise((resume) => setTimeout(resume, 0));
       verified = true;
       button.disabled = false;
       form.requestSubmit(button);
+      verified = false;
+      submitting = false;
     } catch (error) {
       status.textContent =
         error.message || "Human verification failed. Please try again.";
@@ -259,6 +294,7 @@ recordImport?.addEventListener("change", async () => {
       await file.arrayBuffer(),
     );
     if (
+      !content.trim() ||
       content.length > 12000 ||
       /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(content)
     )
@@ -278,27 +314,89 @@ recordImport?.addEventListener("change", async () => {
   }
 });
 const themeButton = document.querySelector("#theme-toggle");
-const themes = ["system", "light", "dark"];
-function applyTheme(theme) {
-  root.dataset.theme = theme;
-  if (themeButton) {
-    themeButton.title = `Theme: ${theme}. Change theme`;
-    themeButton.setAttribute("aria-label", themeButton.title);
-  }
-}
+const deviceTheme = document.querySelector("#device-theme");
+const darkPreference = matchMedia("(prefers-color-scheme: dark)");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let theme = "system";
 try {
   const stored = localStorage.getItem("careplank-theme");
-  if (themes.includes(stored)) theme = stored;
+  if (["system", "light", "dark"].includes(stored)) theme = stored;
 } catch {}
-applyTheme(theme);
-themeButton?.addEventListener("click", () => {
-  theme = themes[(themes.indexOf(theme) + 1) % themes.length];
-  applyTheme(theme);
+function applyTheme() {
+  root.dataset.theme = theme;
+  const dark =
+    theme === "dark" || (theme === "system" && darkPreference.matches);
+  if (themeButton) {
+    themeButton.dataset.dark = String(dark);
+    themeButton.title = `Theme: ${dark ? "dark" : "light"}. Pull or press to switch to ${dark ? "light" : "dark"} mode`;
+    themeButton.setAttribute("aria-label", themeButton.title);
+  }
+  if (deviceTheme) deviceTheme.disabled = theme === "system";
+}
+function chooseTheme(next) {
+  theme = next;
+  applyTheme();
   try {
     localStorage.setItem("careplank-theme", theme);
   } catch {}
-});
+}
+applyTheme();
+darkPreference.addEventListener("change", applyTheme);
+deviceTheme?.addEventListener("click", () => chooseTheme("system"));
+if (themeButton) {
+  let pull,
+    ignoreClick = false;
+  const cord = themeButton.querySelector(".switch-cord");
+  function release(toggle) {
+    const distance = pull?.distance || 0;
+    pull = null;
+    cord.style.removeProperty("--pull");
+    if (!reducedMotion.matches) {
+      cord.animate(
+        [
+          { transform: `scaleY(${1 + distance / 18})` },
+          { transform: toggle ? "scaleY(2.1)" : "scaleY(1)", offset: 0.25 },
+          { transform: "scaleY(.78)", offset: 0.65 },
+          { transform: "scaleY(1)" },
+        ],
+        { duration: 440, easing: "ease-out" },
+      );
+    }
+    if (toggle)
+      chooseTheme(themeButton.dataset.dark === "true" ? "light" : "dark");
+  }
+  themeButton.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    ignoreClick = false;
+    pull = { id: event.pointerId, start: event.clientY, distance: 0 };
+    themeButton.setPointerCapture(event.pointerId);
+  });
+  themeButton.addEventListener("pointermove", (event) => {
+    if (pull?.id !== event.pointerId) return;
+    pull.distance = Math.max(0, Math.min(event.clientY - pull.start, 60));
+    if (!reducedMotion.matches)
+      cord.style.setProperty("--pull", 1 + pull.distance / 18);
+  });
+  themeButton.addEventListener("pointerup", (event) => {
+    if (pull?.id !== event.pointerId) return;
+    ignoreClick = true;
+    const box = themeButton.getBoundingClientRect();
+    release(
+      pull.distance >= 20 ||
+        (event.clientY >= box.top &&
+          event.clientY <= box.bottom &&
+          event.clientX >= box.left &&
+          event.clientX <= box.right),
+    );
+  });
+  themeButton.addEventListener("lostpointercapture", (event) => {
+    if (pull?.id === event.pointerId) release(false);
+  });
+  themeButton.addEventListener("click", (event) => {
+    if (!ignoreClick || !event.detail) release(true);
+    ignoreClick = false;
+  });
+}
 const menu = document.querySelector("#menu-toggle");
 const sidebar = document.querySelector("#sidebar");
 const mobile = window.matchMedia("(max-width: 800px)");
@@ -563,7 +661,7 @@ if (callRoom && connect) {
         }
       };
       if (role === "clinician") {
-        generation = crypto.randomUUID();
+        generation = createRequestId();
         await peer.setLocalDescription(await peer.createOffer());
         await waitForIce(peer);
         await signal("offer", peer.localDescription.sdp);
@@ -623,20 +721,107 @@ if (tour) {
     if (event.relatedTarget && !tour.contains(event.relatedTarget))
       tour.open = false;
   });
+}
+const guidePanels = [...document.querySelectorAll(".guide details")];
+const transitions = new WeakMap();
+function setPanel(panel, open, animate = true) {
+  const answer = panel.querySelector(".guide-answer");
+  const height = answer.getBoundingClientRect().height;
+  transitions.get(panel)?.cancel();
+  if (open) {
+    panel.open = true;
+    for (const img of document.querySelectorAll("[data-staff]"))
+      img.classList.toggle(
+        "present",
+        img.dataset.staff === panel.dataset.guide,
+      );
+  }
+  panel.toggleAttribute("data-closing", !open);
+  function finish() {
+    panel.open = open;
+    panel.removeAttribute("data-closing");
+    transitions.delete(panel);
+  }
+  if (reducedMotion.matches || !animate) return finish();
+  const animation = answer.animate(
+    [
+      { height: height + "px", opacity: height ? 1 : 0 },
+      {
+        height: (open ? answer.scrollHeight : 0) + "px",
+        opacity: open ? 1 : 0,
+      },
+    ],
+    { duration: 340, easing: "cubic-bezier(.22,.72,.2,1)" },
+  );
+  transitions.set(panel, animation);
+  animation.onfinish = finish;
+}
+function showGuide(panel, animate) {
+  for (const other of guidePanels)
+    if (other !== panel && other.open) setPanel(other, false, animate);
+  setPanel(panel, true, animate);
+}
+for (const panel of guidePanels) {
+  panel.querySelector("summary").addEventListener("click", (event) => {
+    event.preventDefault();
+    if (panel.open && !panel.hasAttribute("data-closing"))
+      setPanel(panel, false);
+    else showGuide(panel, true);
+  });
+}
+if (guidePanels.length) {
+  const byHash = (hash) => guidePanels.find((panel) => "#" + panel.id === hash);
   const revealGuide = () => {
-    const section = document.getElementById(location.hash.slice(1));
-    if (section?.matches(".guide details")) section.open = true;
+    const panel = byHash(location.hash);
+    if (panel && !panel.open) showGuide(panel, false);
   };
   window.addEventListener("hashchange", revealGuide);
   document.querySelectorAll('a[href^="#guide-"]').forEach((link) => {
     link.addEventListener("click", () => {
-      document.getElementById(link.hash.slice(1)).open = true;
+      const panel = byHash(link.hash);
+      if (panel) showGuide(panel, false);
     });
   });
   revealGuide();
 }
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const people = document.querySelector("#people");
+if (people) {
+  const rows = people.parentElement.querySelectorAll("[data-role]");
+  const filters = people.querySelectorAll("[data-filter]");
+  const search = people.querySelector("input");
+  let filter = "";
+  function filterPeople() {
+    const query = search.value.trim().toLowerCase();
+    let count = 0;
+    for (const row of rows) {
+      const matches =
+        !filter ||
+        (filter === "suspended"
+          ? row.dataset.suspended === "true"
+          : row.dataset.role === filter);
+      row.hidden =
+        !matches ||
+        !row
+          .querySelector(".list-row")
+          .textContent.toLowerCase()
+          .includes(query);
+      if (!row.hidden) count++;
+    }
+    people.querySelector("[aria-live]").textContent = count
+      ? `${count} account${count === 1 ? "" : "s"}`
+      : "No matches. Change your search or filter.";
+  }
+  search.addEventListener("input", filterPeople);
+  for (const button of filters)
+    button.addEventListener("click", () => {
+      filter = button.dataset.filter;
+      filters.forEach((item) =>
+        item.setAttribute("aria-pressed", String(item === button)),
+      );
+      filterPeople();
+    });
+}
 const scene = document.querySelector(".diorama");
 if (scene) {
   scene.addEventListener("pointermove", (event) => {

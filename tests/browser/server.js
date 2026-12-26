@@ -18,7 +18,7 @@ const app = createApp({
     coverageGlobalScopeFunc: false,
     compact: false,
   }).instrumentSync(readFileSync("public/app.js", "utf8"), "public/app.js"),
-  captcha: captchaSettings({ RECAPTCHA_MODE: "off" }),
+  captcha: captchaSettings({ RECAPTCHA_MODE: "local" }, true),
   attachmentScanner: async (bytes) => {
     const content = bytes.toString("utf8");
     if (
