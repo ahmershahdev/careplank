@@ -69,10 +69,25 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
     }
     @objc private func reconnect() { offline.isHidden = true; web.isHidden = false; web.load(URLRequest(url: origin, cachePolicy: .reloadIgnoringLocalCacheData)) }
     @objc private func background() { privacyCover.isHidden = false; backgroundAt = Date(); web.evaluateJavaScript("window.dispatchEvent(new Event('pagehide'))", completionHandler: nil) }
+    func resumeRequest(for url: URL?) -> URLRequest? {
+        guard let url, local(url), url.path.hasPrefix("/app/") else { return nil }
+        return URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+    }
+    private func resumeWorkspace() {
+        if let request = resumeRequest(for: web.url) {
+            web.isHidden = true
+            web.load(request)
+        }
+        privacyCover.isHidden = false
+    }
     @objc private func active() {
-        if locked { return }
-        if let backgroundAt, Date().timeIntervalSince(backgroundAt) > 60 { unlock { [weak self] in self?.web.reload() } }
-        else { privacyCover.isHidden = true }
+        guard !locked, let pausedAt = backgroundAt else { return }
+        backgroundAt = nil
+        if Date().timeIntervalSince(pausedAt) > 60 {
+            unlock { [weak self] in self?.resumeWorkspace() }
+        } else {
+            resumeWorkspace()
+        }
     }
     private func unlock(completion: @escaping () -> Void) {
         let context = LAContext()

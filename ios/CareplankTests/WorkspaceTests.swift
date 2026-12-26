@@ -25,6 +25,20 @@ final class WorkspaceTests: XCTestCase {
     }
 
     @MainActor
+    func testPrivateResumeRequestsRevalidateWithTheServer() throws {
+        let controller = WorkspaceController()
+        XCTAssertFalse(controller.web.configuration.websiteDataStore.isPersistent)
+        let url = try XCTUnwrap(URL(string: "http://127.0.0.1:4310/app/records"))
+        let request = try XCTUnwrap(controller.resumeRequest(for: url))
+        XCTAssertEqual(request.url, url)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
+        XCTAssertNil(controller.resumeRequest(for: URL(string: "http://127.0.0.1:4310/login")))
+        XCTAssertNil(controller.resumeRequest(for: URL(string: "https://example.invalid/app/records")))
+        XCTAssertNil(controller.resumeRequest(for: nil))
+    }
+
+    @MainActor
     func testOnlyLocalWorkspaceOriginIsAccepted() {
         let controller = WorkspaceController()
         XCTAssertTrue(controller.local(URL(string: "http://127.0.0.1:4310/login")))
