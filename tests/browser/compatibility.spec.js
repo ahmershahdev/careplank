@@ -36,15 +36,9 @@ test("public site, authentication and mobile role workspace are accessible", asy
       nodes: v.nodes.map((n) => n.target),
     })),
   ).toEqual([]);
-  await page.goto("/login?mode=account");
+  await page.goto("/login");
   await expect(page.getByLabel("Email address")).toBeVisible();
-  await expect
-    .poll(() =>
-      page
-        .locator(".auth-image")
-        .evaluate((img) => img.complete && img.naturalWidth > 0),
-    )
-    .toBe(true);
+  await expect(page.locator(".auth-image,.password-strength")).toHaveCount(0);
   const auth = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
@@ -54,7 +48,7 @@ test("public site, authentication and mobile role workspace are accessible", asy
       nodes: v.nodes.map((n) => n.target),
     })),
   ).toEqual([]);
-  await page.goto("/login");
+  await page.goto("/demo");
   await page
     .getByRole("button", { name: "Patient Alex Morgan", exact: true })
     .click();

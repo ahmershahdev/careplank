@@ -2,18 +2,20 @@ import { test, expect } from "./coverage-fixture.js";
 
 test("invalid files, quarantine retry, password expiry and camera permission recovery", async ({ page, context }) => {
   test.setTimeout(90_000);
-  await page.goto("/login?mode=account");
+  await page.goto("/signup");
   const password = page.locator("#account-password");
   await password.fill("passwordpassword");
   await expect(page.locator("#strength-label")).toHaveText("Weak");
   await password.fill("abcdefghijk");
-  await expect(page.locator("#strength-label")).toHaveText("Fair");
-  await password.fill("StrongSynthetic2026!");
+  await expect(page.locator("#strength-label")).toHaveText("Weak");
+  await password.fill("W8k!2fPx4^Lz");
   await expect(page.locator("#strength-label")).toHaveText("Strong");
   await password.fill("");
   await expect(page.locator("#strength-label")).toHaveText("Password strength");
+  await page.goto("/login");
   await page.getByLabel("Email address").fill("patient2@example.invalid");
   await password.fill("browser-synthetic-password-2026");
+  await page.getByRole("checkbox",{name:/human/}).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL("/verify-email");
   await page.clock.install();
@@ -21,7 +23,7 @@ test("invalid files, quarantine retry, password expiry and camera permission rec
   await expect(page.locator(".code-expiry")).toHaveText("This code has expired. Return to sign in.");
   await expect(page.getByRole("button", { name: "Verify and sign in" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Resend code", exact: true })).toBeEnabled();
-  await page.goto("/login");
+  await page.goto("/demo");
   await page.getByRole("button", { name: "Patient Alex Morgan", exact: true }).click();
   await page.goto("/app/records");
   const importer = page.locator("#record-import");
@@ -38,6 +40,12 @@ test("invalid files, quarantine retry, password expiry and camera permission rec
   await upload.setInputFiles({ name: "empty.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) });
   await record.getByRole("button", { name: "Upload for scanning" }).click();
   await expect(record.locator(".attachment-status")).toContainText("Choose a file");
+  await upload.setInputFiles({ name: "broken.jpg", mimeType: "image/jpeg", buffer: Buffer.from([255, 216, 255, 217]) });
+  await record.getByRole("button", { name: "Upload for scanning" }).click();
+  await expect(record.locator(".attachment-status")).toContainText("damaged");
+  await upload.setInputFiles({ name: "blocked.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic scanner rejection scenario") });
+  await record.getByRole("button", { name: "Upload for scanning" }).click();
+  await expect(record.locator(".attachment-status")).toContainText("discarded");
   await upload.setInputFiles({ name: "retry.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic quarantine retry scenario") });
   await Promise.all([page.waitForNavigation(), record.getByRole("button", { name: "Upload for scanning" }).click()]);
   await record.getByText("Read record", { exact: true }).click();
