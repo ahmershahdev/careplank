@@ -1,9 +1,11 @@
-**Careplank**
+**[Careplank](https://github.com/ahmershahdev/careplank/wiki)**
 
-- [[Home]]
-- [[Roadmap]]
-- [[Architecture]]
+- [[Local setup|Local-setup]]
+- [[Architecture and ERDs|Architecture]]
 - [[Design]]
 - [[Security]]
 - [[Quality]]
-- [Milestones](https://github.com/ahmershahdev/careplank/milestones)
+- [[Test results|Release-verification]]
+- [[Roadmap]]
+
+[Repository](https://github.com/ahmershahdev/careplank) · [Issues](https://github.com/ahmershahdev/careplank/issues) · [Releases](https://github.com/ahmershahdev/careplank/releases)
