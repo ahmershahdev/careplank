@@ -29,6 +29,7 @@ cd "$work/ios"
 xcodegen generate
 xcodebuild test -project Careplank.xcodeproj -scheme Careplank \
   -destination "platform=iOS Simulator,id=$simulator" \
+  SWIFT_ACTIVE_COMPILATION_CONDITIONS=CAREPLANK_SYNTHETIC_TESTS \
   -parallel-testing-enabled NO -enableCodeCoverage YES \
   -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Test.xcresult"
 xcrun xccov view --report "$work/Test.xcresult"

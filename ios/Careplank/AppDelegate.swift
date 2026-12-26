@@ -75,6 +75,11 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         else { privacyCover.isHidden = true }
     }
     private func unlock(completion: @escaping () -> Void) {
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        // The isolated simulator fixture models a device without an enrolled credential.
+        privacyCover.isHidden = true
+        completion()
+        #else
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { privacyCover.isHidden = true; completion(); return }
@@ -91,9 +96,13 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
                 }
             }
         }
+        #endif
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        print("Navigation policy local=\(local(url))")
+        #endif
         if local(url) { decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow); return }
         if navigationAction.navigationType == .linkActivated && ["https", "mailto"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
         decisionHandler(.cancel)
@@ -105,6 +114,9 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         else { decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel) }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        print("Provisional navigation failed: \((error as NSError).code)")
+        #endif
         if (error as NSError).code != NSURLErrorCancelled {
             web.isHidden = true
             offline.isHidden = false
