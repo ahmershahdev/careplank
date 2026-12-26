@@ -75,14 +75,14 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         else { privacyCover.isHidden = true }
     }
     private func unlock(completion: @escaping () -> Void) {
-        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
-        // The isolated simulator fixture models a device without an enrolled credential.
-        privacyCover.isHidden = true
-        completion()
-        #else
         let context = LAContext()
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        let enrolled = false
+        #else
         var error: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { privacyCover.isHidden = true; completion(); return }
+        let enrolled = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+        #endif
+        guard enrolled else { privacyCover.isHidden = true; completion(); return }
         locked = true; privacyCover.isHidden = false
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open your Careplank workspace") { [weak self] success, _ in
             DispatchQueue.main.async {
@@ -96,7 +96,6 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
                 }
             }
         }
-        #endif
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
