@@ -71,6 +71,12 @@ The in-process HTTP harness used a separate SQLite database for each scenario. T
 
 The Android debug APK was built locally and verified with APK Signature Scheme v3. The emulator ran Android 11 x86_64 with WebView 83 at 720 × 1440. After `adb reverse tcp:4310 tcp:4310`, the installed app opened the local home page. Accessibility bounds confirmed that the older WebView loaded the fallback stylesheet. Switching to dark mode, opening Sign in, pressing Back, and backgrounding and resuming worked. Removing port forwarding and restarting showed the offline fallback. Restoring forwarding and tapping Try again opened Sign in. These checks used the UI accessibility tree. They did not exercise device credentials, camera, microphone, or physical hardware. The workload was a custom Node HTTP harness exercising synthetic local users. Original roadmap k6, native E2E, native runtime coverage, accessibility on actual mobile devices, and provisioned third-party services remain unverified. The native companions use WebView/WKWebView and the server uses SQLite instead of the originally proposed React Native/PostgreSQL/Redis stack. The local implementation reflects that architecture decision.
 
+### k6 workspace load
+
+Set `K6_BIN` to the absolute path of your k6 2.4.0 executable and run `npm run test:k6`. This starts a separate loopback server on port 4199 with synthetic accounts in an in-memory database. Each virtual user signs in once, then checks the private overview and its cache headers every five seconds. The test ramps to five users, steps to ten and holds ten for two minutes. The limits require all checks to pass, no failed requests, p95 below 1.5 seconds and p99 below three seconds.
+
+The [isolated run](evidence/k6-workspace.json) passed 538 checks across 284 requests. Median latency was 27.53 ms, p95 was 102.50 ms and p99 was 170.20 ms. A previous run during concurrent local builds failed the p99 budget at 3.29 seconds with no HTTP failures. The isolated rerun retained the same thresholds. This measures one read-heavy workflow. The booking contention and quota recovery tests use the separate Node harness.
+
 ### Container workload
 
 The [container measurements](evidence/container-workload.json) come from the review image built at `07fa7ce`. The workload ran inside the image on loopback with synthetic in-memory data. It used the same Node harness as the local run. This test measures the server inside a container. The separate Compose test exercised real scanner and persistent storage integration.
