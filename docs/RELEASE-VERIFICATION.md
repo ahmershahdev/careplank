@@ -52,7 +52,8 @@ Remove only the emulator's reverse mapping for port 4310 and resume the app.
 The offline page replaced the overview. Restore the mapping and tap **Try again**.
 The patient overview loaded again.
 
-The Linux CI job runs `bash scripts/test-android.sh` with the Android SDK and
+The [Android recovery run](https://github.com/ahmershahdev/careplank/actions/runs/52021250863)
+passed on an API 35 emulator. Linux CI runs `bash scripts/test-android.sh` with the Android SDK and
 KVM. It builds a disposable test APK, boots an isolated API 35 emulator and
 uses an in-memory clinic. The recovery test backgrounds the app, removes
 port forwarding, starts an independent administrator session and suspends
@@ -61,14 +62,18 @@ connected resume. The generated signing key belongs only to this test run.
 
 The Android suite passed 12 tests and covered 136 of 136 Java branches.
 The device credential tests simulate confirmation, cancellation and a missing
-prompt. The [iOS run](https://github.com/ahmershahdev/careplank/actions/runs/52018267634) passed five hosted tests
+prompt. The [earlier iOS run](https://github.com/ahmershahdev/careplank/actions/runs/52018267634) passed five hosted tests
 and one UI test. Xcode reported 124 of 204 Swift lines. LLVM exported no
 Swift branch counters. The hosted test injected a navigation failure into
 the patient controller. A second nonpersistent WebKit session suspended the
 patient through the clinic form. The first controller kept its page hidden
 while revalidating and returned to sign-in. The test exercises the failure
-callback. A real network interruption on iOS, enrolled device credentials
-and locked-screen notification previews still need direct verification.
+callback. The revised [simulator suite](https://github.com/ahmershahdev/careplank/actions/workflows/ios-simulator.yml)
+uses an isolated server that drops the marked WebKit request at the socket.
+It checks the HTTP-only session cookie, offline control and sign-in redirect
+after suspension. This covers one interrupted request. Enrolled credentials,
+physical network changes and locked-screen notification previews still need
+direct verification.
 
 In the browser, two isolated sessions reproduce a sharing change. A patient
 revokes the caregiver grant while the caregiver is offline. On reconnect the

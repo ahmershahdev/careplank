@@ -20,6 +20,7 @@ $mapping = [ordered]@{
     'docs/wiki/Home.md' = 'Home.md'
     'docs/wiki/_Sidebar.md' = '_Sidebar.md'
     'docs/wiki/Local-setup.md' = 'Local-setup.md'
+    'docs/wiki/Clinic-walkthrough.md' = 'Clinic-walkthrough.md'
     'docs/RELEASE-VERIFICATION.md' = 'Release-verification.md'
     'docs/ROADMAP.md' = 'Roadmap.md'
     'docs/ARCHITECTURE.md' = 'Architecture.md'

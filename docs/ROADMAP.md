@@ -24,7 +24,10 @@ These results apply to [version 0.1.0-preview.1](https://github.com/ahmershahdev
 
 ## Device and recovery results
 
-The Android 11 emulator reloaded the workspace on resume. With its local
+The [API 35 recovery test](https://github.com/ahmershahdev/careplank/actions/runs/52021250863)
+removed the emulator's connection, suspended the patient from another
+session and verified the offline page and sign-in requirement on reconnect.
+In a separate check with an active account, the Android 11 emulator reloaded the workspace on resume. With its local
 connection removed, it showed the offline page. Restoring the connection and
 choosing **Try again** returned to the overview. The [iOS simulator run](https://github.com/ahmershahdev/careplank/actions/runs/52018267634)
 passed five hosted tests and one UI test, including a simulated network failure

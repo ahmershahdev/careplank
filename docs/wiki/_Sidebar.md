@@ -1,12 +1,21 @@
 **[Careplank](https://github.com/ahmershahdev/careplank/wiki)**
 
 - [[Local setup|Local-setup]]
-- [[Project, video and articles|Home#project-walkthrough]]
-- [[Architecture and ERDs|Architecture]]
-- [[Design]]
-- [[Security]]
-- [[Quality]]
-- [[Test results|Release-verification]]
-- [[Open issues and roadmap|Roadmap]]
+- [[Clinic walkthrough|Clinic-walkthrough]]
+- [[Accounts and recovery|Local-setup#accounts]]
 
-[Repository](https://github.com/ahmershahdev/careplank) · [Issues](https://github.com/ahmershahdev/careplank/issues) · [Releases](https://github.com/ahmershahdev/careplank/releases)
+**Engineering**
+
+- [[Architecture and data model|Architecture]]
+- [[Interface design|Design]]
+- [[Security and privacy|Security]]
+- [[Workflow tests|Quality#workflow-test-matrix]]
+
+**Verification**
+
+- [[Test results|Release-verification]]
+- [[Open milestones|Roadmap#open-milestones]]
+- [CI runs](https://github.com/ahmershahdev/careplank/actions)
+- [Releases](https://github.com/ahmershahdev/careplank/releases)
+
+[Source](https://github.com/ahmershahdev/careplank) · [Issues](https://github.com/ahmershahdev/careplank/issues) · [Contributing](https://github.com/ahmershahdev/careplank/blob/main/CONTRIBUTING.md)

@@ -1,44 +1,48 @@
-# Careplank
+<p align="center">
+  <a href="https://github.com/ahmershahdev/careplank"><img src="https://raw.githubusercontent.com/ahmershahdev/careplank/main/public/favicon.svg" alt="Careplank repository" width="80" height="80"></a>
+</p>
+<h1 align="center">Careplank</h1>
+<p align="center">Appointments, shared records and follow-up care for patients and clinic teams.</p>
+<p align="center">
+  <a href="https://github.com/ahmershahdev/careplank/wiki/Local-setup">Local setup</a> ·
+  <a href="https://github.com/ahmershahdev/careplank/wiki/Clinic-walkthrough">Clinic walkthrough</a> ·
+  <a href="https://github.com/ahmershahdev/careplank/wiki/Architecture">Architecture</a> ·
+  <a href="https://github.com/ahmershahdev/careplank/wiki/Release-verification">Test results</a>
+</p>
 
-Try a clinic visit from both sides of the desk. Use a synthetic patient to
-book a visit, then switch roles to see which details each person can access.
+## Explore a clinic visit
 
-**[Run locally](https://github.com/ahmershahdev/careplank/wiki/Local-setup)** · [Source](https://github.com/ahmershahdev/careplank) · [Release history](https://github.com/ahmershahdev/careplank/releases)
+Book an appointment as a patient, open the clinician’s schedule and see
+what a caregiver can read after the patient changes a sharing permission.
+The local demo includes nine accounts across six roles.
+
+> **Local preview** — Use synthetic data only. Careplank does not diagnose
+> conditions or recommend treatment. Clinicians write the care plans.
+
+| Start here | What you can do |
+| --- | --- |
+| [Run the demo](https://github.com/ahmershahdev/careplank/wiki/Local-setup) | Start the server, open the role picker and try the local mailbox. |
+| [Follow a visit](https://github.com/ahmershahdev/careplank/wiki/Clinic-walkthrough) | Compare two accounts, check a booking and revoke access. |
+| [Review the implementation](https://github.com/ahmershahdev/careplank/wiki/Architecture) | Trace a booking through the server and SQLite diagrams. |
+| [Check release readiness](https://github.com/ahmershahdev/careplank/wiki/Roadmap) | See which checks passed and what remains open. |
+
+## Workspace gallery
+
+Select a screenshot to view it at full size.
 
 | Public site and scheduling | Patient and clinic workspaces |
 | --- | --- |
 | [![Hospital illustration and workspace entry](https://raw.githubusercontent.com/ahmershahdev/careplank/main/docs/screenshots/welcome.png)](https://raw.githubusercontent.com/ahmershahdev/careplank/main/docs/screenshots/welcome.png) | [![Patient overview with the next appointment and care plan](https://raw.githubusercontent.com/ahmershahdev/careplank/main/docs/screenshots/overview.png)](https://raw.githubusercontent.com/ahmershahdev/careplank/main/docs/screenshots/overview.png) |
 | [![Provider directory with availability in dark mode](https://raw.githubusercontent.com/ahmershahdev/careplank/main/docs/screenshots/providers.png)](https://raw.githubusercontent.com/ahmershahdev/careplank/main/docs/screenshots/providers.png) | [![Clinic operations with appointment counts, requests and consent](https://raw.githubusercontent.com/ahmershahdev/careplank/main/docs/screenshots/operations.png)](https://raw.githubusercontent.com/ahmershahdev/careplank/main/docs/screenshots/operations.png) |
 
-## Project walkthrough
-
-[Project page](https://ahmershah.dev/projects/careplank) · [Narrated video (6:20)](https://ahmershah.dev/projects/careplank/walkthrough-720.mp4) · [Engineering article (7 min)](https://ahmershah.dev/blogs/careplank-the-last-appointment-slot) · [Case study (7 min)](https://ahmershah.dev/blogs/careplank-case-study-a-clinic-visit)
-
-The portfolio owner will publish these pages and the video separately. Until then,
-these links may return 404. Open the local demo to try the same visit.
-
-## Take a tour
-
-1. Start on the [demo page](http://127.0.0.1:3000/demo). Choose **Patient**
-   and use **Find care** to book a visit.
-2. Sign out. Open a separate browser profile for the clinician and review the
-   schedule. Use synthetic text for messages and notes.
-3. Choose **Administrator** and open **Clinic operations**. Compare the clinic
-   totals with the appointment you just booked.
-4. Invite a patient with a unique address ending in `.invalid`. Follow the
-   [account setup guide](https://github.com/ahmershahdev/careplank/wiki/Local-setup#accounts)
-   to retrieve the local email code.
-
-[Review open issues and the checks needed to close them](https://github.com/ahmershahdev/careplank/wiki/Roadmap#open-milestones)
-
 ## Engineering guide
 
-| Question | Page |
+| Topic | Reference |
 | --- | --- |
-| How does booking work? | [Architecture and SQLite diagrams](https://github.com/ahmershahdev/careplank/wiki/Architecture) |
-| What happens to an upload? | [Local scanner](https://github.com/ahmershahdev/careplank/wiki/Local-setup#containers-and-uploads) |
-| Which checks have run? | [Verification report](https://github.com/ahmershahdev/careplank/wiki/Release-verification) |
-| Which features are proposals? | [Roadmap](https://github.com/ahmershahdev/careplank/wiki/Roadmap) and [milestones](https://github.com/ahmershahdev/careplank/milestones) |
+| Web and mobile | [Design decisions](https://github.com/ahmershahdev/careplank/wiki/Design) and [native setup](https://github.com/ahmershahdev/careplank/wiki/Local-setup#android) |
+| Privacy and access | [Threat model](https://github.com/ahmershahdev/careplank/wiki/Security) and [attachment quarantine](https://github.com/ahmershahdev/careplank/wiki/Local-setup#containers-and-uploads) |
+| Testing | [Workflow matrix](https://github.com/ahmershahdev/careplank/wiki/Quality#workflow-test-matrix) and [measured results](https://github.com/ahmershahdev/careplank/wiki/Release-verification) |
+| Releases | [Release history](https://github.com/ahmershahdev/careplank/releases), [open issues](https://github.com/ahmershahdev/careplank/issues) and [roadmap](https://github.com/ahmershahdev/careplank/wiki/Roadmap) |
 
-Keep real patient information out of the demo, screenshots and issue reports.
-Use the [security policy](https://github.com/ahmershahdev/careplank/blob/main/SECURITY.md) for private reports.
+Report sensitive findings through the [security policy](https://github.com/ahmershahdev/careplank/blob/main/SECURITY.md).
+Keep identifying details out of public issues and screenshots.

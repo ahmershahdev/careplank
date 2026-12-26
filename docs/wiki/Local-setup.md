@@ -81,11 +81,18 @@ npm start
 Launch the installed app. To run Java coverage separately, use JDK 21
 and Maven with `mvn -f android/pom.xml verify`.
 
+The [Android workflow](https://github.com/ahmershahdev/careplank/actions/workflows/android-coverage.yml)
+builds a separate test APK with instrumentation. It disconnects an API 35
+emulator, suspends the patient from another session and checks that reconnect
+returns to sign-in. The regular debug APK excludes this test runner.
+
 ## iOS
 
 On macOS, install Xcode and XcodeGen and make an iPhone simulator available.
 After `npm ci`, free port 4310 and run `bash scripts/test-ios.sh`.
-The simulator fixture models a device without enrolled credentials.
+The [simulator workflow](https://github.com/ahmershahdev/careplank/actions/workflows/ios-simulator.yml)
+uses an in-memory database and models a device without enrolled credentials.
+It cannot verify the system passcode or Face ID prompt.
 
 ## Further checks
 
