@@ -14,7 +14,7 @@ This report records Careplank's local synthetic-data implementation and the actu
 | M4 | Participant-scoped messaging, read state, scanned attachments, generic notifications, peer-to-peer local consultation and readiness lifecycle. |
 | M5 | Record creation and durable revisions, scanned attachments, clinician follow-ups, time-limited caregiver access, authorized document and patient account export. |
 | M6 | Clinic operations, room assignments, service requests, consent review, account suspension, verified appeals and reinstatement, clinic-scoped audit and notification retention. |
-| M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Android emulator installation and navigation passed. Physical devices, native push and iOS execution remain unverified. |
+| M7 | Responsive PWA, offline fallback, native Android companion and iOS companion source, native device-lock/permission paths, generic in-app notifications. Android emulator installation and navigation passed. The iPhone simulator passed with synthetic enrollment settings. Physical devices and native push remain unverified. |
 | M8 | Responsive hospital interface, accessibility checks, SEO, caching, file quarantine and recovery, input and abuse tests. Healthcare production certification remains outside the synthetic environment. |
 | M9 | Automated unit/domain/integration, browser E2E, concurrent booking barriers, five/ten distinct clients, overload and recovery, two-minute controlled soak and verified ClamAV recovery. The full first-party 100% branch coverage gate and native device scenarios remain outstanding. |
 | M10 | Local Docker, Android signed APK, refreshed documentation, measured reports and screenshots. Hosted deployment is excluded. A public release/tag requires a committed, reviewed source tree. |
@@ -34,7 +34,7 @@ This report records Careplank's local synthetic-data implementation and the actu
 | Snapshot / data integrity | `npm test` — consistent SQLite snapshot and restart verification |
 | Dependency, secret and container checks | `npm audit`; `npm run test:security` — locally scanned source and image; no secrets or source uploaded to a scanner service |
 | Clean working-tree release | `npm run test:release` — clean staged copy, install, syntax, HTTP/domain suite, dependency audit and CycloneDX SBOM |
-| Native runtime | Signed Android APK verified with `apksigner`; Android 11 (API 30) emulator smoke test passed. iOS requires macOS/Xcode. Physical device execution and Swift branch coverage remain open. |
+| Native runtime | Signed Android APK verified with `apksigner`; Android 11 (API 30) emulator smoke test passed. The iOS simulator passed four tests on macOS with Xcode. Physical device execution and Swift branch coverage remain open. |
 | Android coverage | With JDK 21 and Maven, run `mvn -B -ntp -f android/pom.xml verify`. The per-class JaCoCo gate permits zero missed branches. |
 
 See `docs/evidence/` for the shareable measured reports and SBOM and `runtime/reports/` for machine-local generated evidence. No code, patient data, credentials or artifacts are deployed externally by these commands.
@@ -68,6 +68,8 @@ The in-process HTTP harness used a separate SQLite database for each scenario. T
 | Ten-patient booking barrier | 40 | 20 HTTP 200, 11 redirects, 9 conflicts | 233.52 ms |
 | Spike and recovery | 311 | 241 HTTP 200, 70 HTTP 429 | 1024.08 ms |
 | Two-minute soak | 192 | 186 HTTP 200, 6 redirects | 334.27 ms |
+
+The [iOS simulator run](https://github.com/ahmershahdev/careplank/actions/runs/51973950752) at `a2032a0` passed four tests on an iPhone 16 Pro running iOS 18.5. Three hosted tests covered local URL policy, export filenames and navigation from the live home page to the sign-in form. XCUITest checked the Sign in link before and after backgrounding. The simulator fixture models a device without an enrolled credential. It does not verify Face ID or the device passcode prompt. Xcode measured 89 of 163 application lines (54.60%). This is line coverage. Swift branch coverage remains unverified.
 
 The Android debug APK was built locally and verified with APK Signature Scheme v3. The emulator ran Android 11 x86_64 with WebView 83 at 720 × 1440. After `adb reverse tcp:4310 tcp:4310`, the installed app opened the local home page. Accessibility bounds confirmed that the older WebView loaded the fallback stylesheet. Switching to dark mode, opening Sign in, pressing Back, and backgrounding and resuming worked. Removing port forwarding and restarting showed the offline fallback. Restoring forwarding and tapping Try again opened Sign in. These checks used the UI accessibility tree. They did not exercise device credentials, camera, microphone, or physical hardware. The workload was a custom Node HTTP harness exercising synthetic local users. Original roadmap k6, native E2E, native runtime coverage, accessibility on actual mobile devices, and provisioned third-party services remain unverified. The native companions use WebView/WKWebView and the server uses SQLite instead of the originally proposed React Native/PostgreSQL/Redis stack. The local implementation reflects that architecture decision.
 
