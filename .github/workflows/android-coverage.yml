@@ -1,0 +1,22 @@
+name: Android branch coverage
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-coverage.yml'
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run Robolectric and enforce Java branch coverage
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          mvn -B -ntp -f android/pom.xml verify
+          test -s android/build/coverage/site/jacoco/jacoco.csv
+          cat android/build/coverage/site/jacoco/jacoco.csv
