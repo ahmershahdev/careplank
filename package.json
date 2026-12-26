@@ -20,7 +20,7 @@
     "test:security": "node scripts/security-evidence.js",
     "backup": "node --env-file-if-exists=.env scripts/backup.js",
     "provision": "node --env-file-if-exists=.env scripts/provision-user.js",
-    "check": "node --check src/server.js && node --check src/store.js && node --check src/views.js && node --check src/auth.js && node --check src/attachments.js && node --check src/invitations.js && node --check public/app.js && node --check public/sw.js"
+    "check": "node --check src/server.js && node --check src/store.js && node --check src/views.js && node --check src/auth.js && node --check src/codes.js && node --check src/recovery.js && node --check src/attachments.js && node --check src/invitations.js && node --check public/app.js && node --check public/sw.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -28,5 +28,8 @@
     "@playwright/test": "^1.66.1",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-instrument": "^6.0.3"
+  },
+  "dependencies": {
+    "zxcvbn": "4.4.2"
   }
 }
