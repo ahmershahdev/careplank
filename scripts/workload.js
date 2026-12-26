@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { workspacePages } from "../src/views.js";
 import { createApp } from "../src/server.js";
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
@@ -6,47 +7,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const origin = "http://127.0.0.1:3000";
-const roles = {
-  patient: [
-    "overview",
-    "appointments",
-    "providers",
-    "messages",
-    "records",
-    "tasks",
-    "sharing",
-    "support",
-    "profile",
-  ],
-  caregiver: [
-    "overview",
-    "appointments",
-    "records",
-    "tasks",
-    "sharing",
-    "support",
-    "profile",
-  ],
-  clinician: [
-    "overview",
-    "appointments",
-    "messages",
-    "records",
-    "tasks",
-    "support",
-    "profile",
-  ],
-  scheduler: [
-    "overview",
-    "appointments",
-    "providers",
-    "operations",
-    "support",
-    "profile",
-  ],
-  records: ["overview", "records", "support", "profile"],
-  admin: ["overview", "operations", "audit", "support", "profile"],
-};
 const results = [];
 async function scenario(name, run) {
   const app = createApp({
@@ -165,7 +125,7 @@ for (const count of [5, 10])
         accounts.slice(0, count).map(async (id) => {
           const c = await client(id),
             user = app.store.get("SELECT * FROM users WHERE id=?", id);
-          for (const page of roles[user.role])
+          for (const page of workspacePages(user.role))
             assert.equal((await c.request("/app/" + page)).status, 200);
         }),
       );
