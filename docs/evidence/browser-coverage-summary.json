@@ -1,32 +1,46 @@
 {
   "lines": {
-    "total": 526,
-    "covered": 430,
+    "total": 537,
+    "covered": 534,
     "skipped": 0,
-    "pct": 81.74
+    "pct": 99.44
   },
   "statements": {
-    "total": 575,
-    "covered": 451,
+    "total": 586,
+    "covered": 582,
     "skipped": 0,
-    "pct": 78.43
+    "pct": 99.31
   },
   "functions": {
-    "total": 85,
-    "covered": 63,
+    "total": 89,
+    "covered": 84,
     "skipped": 0,
-    "pct": 74.11
+    "pct": 94.38
   },
   "branches": {
-    "total": 349,
-    "covered": 250,
+    "total": 353,
+    "covered": 353,
     "skipped": 0,
-    "pct": 71.63
+    "pct": 100
   },
   "branchesTrue": {
     "total": 0,
     "covered": 0,
     "skipped": 0,
     "pct": "Unknown"
+  },
+  "modules": {
+    "public/app.js": {
+      "total": 349,
+      "covered": 349,
+      "skipped": 0,
+      "pct": 100
+    },
+    "public/sw.js": {
+      "total": 4,
+      "covered": 4,
+      "skipped": 0,
+      "pct": 100
+    }
   }
 }
