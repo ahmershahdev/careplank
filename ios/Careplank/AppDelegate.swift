@@ -18,7 +18,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 /// Local-only companion. Cookies and page data remain in a nonpersistent WebKit store.
 final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UIDocumentPickerDelegate {
     private let origin = URL(string: "http://127.0.0.1:4310/")!
-    private lazy var web: WKWebView = {
+    private(set) lazy var web: WKWebView = {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
@@ -63,7 +63,7 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         NotificationCenter.default.addObserver(self, selector: #selector(active), name: UIApplication.didBecomeActiveNotification, object: nil)
         unlock { [weak self] in self?.reconnect() }
     }
-    private func local(_ url: URL?) -> Bool {
+    func local(_ url: URL?) -> Bool {
         guard let url else { return false }
         return url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port && url.user == nil && url.password == nil
     }
@@ -76,8 +76,13 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
     }
     private func unlock(completion: @escaping () -> Void) {
         let context = LAContext()
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        let enrolled = false
+        #else
         var error: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { privacyCover.isHidden = true; completion(); return }
+        let enrolled = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+        #endif
+        guard enrolled else { privacyCover.isHidden = true; completion(); return }
         locked = true; privacyCover.isHidden = false
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open your Careplank workspace") { [weak self] success, _ in
             DispatchQueue.main.async {
@@ -94,6 +99,9 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        print("Navigation policy local=\(local(url))")
+        #endif
         if local(url) { decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow); return }
         if navigationAction.navigationType == .linkActivated && ["https", "mailto"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
         decisionHandler(.cancel)
@@ -104,7 +112,15 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         if response?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true { decisionHandler(.download) }
         else { decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel) }
     }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { web.isHidden = true; offline.isHidden = false }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        print("Provisional navigation failed: \((error as NSError).code)")
+        #endif
+        if (error as NSError).code != NSURLErrorCancelled {
+            web.isHidden = true
+            offline.isHidden = false
+        }
+    }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { web.isHidden = false; offline.isHidden = true }
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(origin.host == "127.0.0.1" && origin.port == 4310 && origin.`protocol` == "http" && frame.isMainFrame ? .prompt : .deny)
@@ -113,11 +129,20 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         guard local(response.url), response.expectedContentLength >= 0, response.expectedContentLength <= 2 * 1024 * 1024, downloadTarget == nil else { completionHandler(nil); return }
-        let name = URL(fileURLWithPath: suggestedFilename).lastPathComponent
+        let name = Self.documentName(suggestedFilename)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true); downloadTarget = directory.appendingPathComponent(name.isEmpty ? "careplank-document" : name); completionHandler(downloadTarget) }
+        do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true); downloadTarget = directory.appendingPathComponent(name); completionHandler(downloadTarget) }
         catch { completionHandler(nil) }
     }
+    static func documentName(_ suggested: String) -> String {
+        let name = (suggested as NSString).lastPathComponent
+        guard !["", ".", "..", "/"].contains(name),
+              name.rangeOfCharacter(from: .controlCharacters) == nil else {
+            return "careplank-document"
+        }
+        return name
+    }
+
     func downloadDidFinish(_ download: WKDownload) {
         guard let downloadTarget else { return }
         let picker = UIDocumentPickerViewController(forExporting: [downloadTarget], asCopy: true)
