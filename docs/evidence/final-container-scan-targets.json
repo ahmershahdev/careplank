@@ -1,0 +1,15 @@
+{
+  "scanTime": "2026-12-22T21:49:12.315620494Z",
+  "targets": [
+    {
+      "target": "/tmp/careplank-image.tar (alpine 3.25.1)",
+      "type": "alpine",
+      "vulnerabilities": 0
+    },
+    {
+      "target": "Node.js",
+      "type": "node-pkg",
+      "vulnerabilities": 0
+    }
+  ]
+}

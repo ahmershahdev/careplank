@@ -1,0 +1,12 @@
+{
+  "sourceScanExit": 0,
+  "containerScanExit": 0,
+  "sourceFindings": 0,
+  "containerVulnerabilities": {
+    "LOW": 89,
+    "MEDIUM": 102,
+    "HIGH": 11,
+    "UNKNOWN": 10,
+    "CRITICAL": 1
+  }
+}
