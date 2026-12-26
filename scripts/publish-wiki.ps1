@@ -19,6 +19,8 @@ if ($LASTEXITCODE -ne 0) {
 $mapping = [ordered]@{
     'docs/wiki/Home.md' = 'Home.md'
     'docs/wiki/_Sidebar.md' = '_Sidebar.md'
+    'docs/wiki/Local-setup.md' = 'Local-setup.md'
+    'docs/RELEASE-VERIFICATION.md' = 'Release-verification.md'
     'docs/ROADMAP.md' = 'Roadmap.md'
     'docs/ARCHITECTURE.md' = 'Architecture.md'
     'docs/DESIGN.md' = 'Design.md'
@@ -26,7 +28,10 @@ $mapping = [ordered]@{
     'docs/QUALITY.md' = 'Quality.md'
 }
 foreach ($source in $mapping.Keys) {
-    Copy-Item -LiteralPath (Join-Path $repoRoot $source) -Destination (Join-Path $wikiClone $mapping[$source])
+    $content = [IO.File]::ReadAllText((Join-Path $repoRoot $source))
+    $content = $content.Replace('](RELEASE-VERIFICATION.md)', "](https://github.com/$repoName/wiki/Release-verification)")
+    $content = $content.Replace('](evidence/', "](https://github.com/$repoName/blob/main/docs/evidence/")
+    [IO.File]::WriteAllText((Join-Path $wikiClone $mapping[$source]), $content, [Text.UTF8Encoding]::new($false))
 }
 git -C $wikiClone status --short
 if (-not $Push) {
@@ -34,7 +39,8 @@ if (-not $Push) {
     return
 }
 
-git -C $wikiClone add -- Home.md _Sidebar.md Roadmap.md Architecture.md Design.md Security.md Quality.md
+$pages = @($mapping.Values)
+git -C $wikiClone add -- @pages
 if ($LASTEXITCODE -ne 0) { throw 'Wiki staging failed.' }
 
 git -C $wikiClone diff --cached --quiet
