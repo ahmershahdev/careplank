@@ -4,9 +4,71 @@
 
 Privacy-aware mobile coordination of appointments, shared records and communication using synthetic patient data. The platform supports workflows and does not make clinical decisions.
 
-> Status: project foundation and planning. Implementation progress and measured verification results will be documented as milestones close.
+![Careplank mark](public/favicon.svg)
 
-## Product capabilities
+> Status: running synthetic-data web demonstration. The current implementation includes the patient, caregiver, clinician, scheduler, records and administrator workspaces. The original enterprise roadmap remains available for future native and production integration work.
+
+## Quick start
+
+Requirements: Node.js 22.24.0 or newer in the supported Node.js 22 LTS line, and npm.
+
+```sh
+npm ci
+npm start
+```
+
+Open **http://127.0.0.1:3000** and choose a synthetic workspace. The SQLite database is initialized automatically in `runtime/`; no external API or credentials are required for the local demo.
+
+```sh
+npm run check
+npm test
+npm run test:coverage
+npx playwright install chromium firefox webkit
+npm run test:e2e
+npm run test:browser-coverage
+npm run test:load
+npm run test:release
+```
+
+The implementation uses Node's built-in SQLite driver, server-rendered HTML, responsive CSS, and browser JavaScript. The interface uses self-hosted Manrope, a miniature hospital illustration, themed dropdowns, and light, dark and system palettes. The back-to-top syringe and pointer effects respect reduced motion.
+
+### Account verification
+
+Configuration is documented in `.env.example`. Local role-based demonstration access works without any external API key. A credential account can be provisioned by supplying `CAREPLANK_ACCOUNT_PASSWORD` and running `npm run provision -- patient`. Sign-in requires its randomly generated six-digit verification code. In the localhost synthetic demo, the email is written to the ignored `runtime/email-outbox/` directory. A live email recipient can be assigned using `CAREPLANK_ACCOUNT_EMAIL` during provisioning, and live email delivery then requires `RESEND_API_KEY` and `RESEND_FROM_EMAIL`.
+
+Set `RECAPTCHA_MODE` to `v2`, `v3`, or `adaptive` and provide the matching site/secret pairs when enabling Google reCAPTCHA. The default `off` mode loads no external CAPTCHA script. Honeypot, server-side rate limits, CSRF protection, nonce-based CSP, password hashing and the email-code challenge remain active for credentials. Codes expire after ten minutes, are consumed once, and are replaced on resend. Only synthetic data belongs in this application.
+
+See [implementation and verification](docs/IMPLEMENTATION.md) for the actual architecture, features, security controls and remaining scope.
+
+For a role-by-role list of checks and outstanding device work, see the [workflow test matrix](docs/QUALITY.md#workflow-test-matrix).
+
+## Interface
+
+| Public website | Patient workspace |
+|---|---|
+| ![Careplank public homepage on desktop](docs/screenshots/landing-desktop.png) | ![Careplank patient dashboard on desktop](docs/screenshots/dashboard-desktop.png) |
+| ![Careplank responsive public homepage on mobile](docs/screenshots/landing-mobile.png) | ![Careplank caregiver dashboard on mobile](docs/screenshots/dashboard-mobile.png) |
+| ![Hospital-themed account sign-in with password controls](docs/screenshots/glacier-login.png) | ![One-time email verification screen](docs/screenshots/glacier-verification.png) |
+
+## Maintainer
+
+Created and maintained by [Ahmer Shah](https://ahmershah.dev/). Support contact: [support@ahmershah.dev](mailto:support@ahmershah.dev).
+
+## Local container, scanning and mobile companions
+
+```sh
+docker compose up -d --build
+npm run test:docker
+npm run test:security
+```
+
+The application container uses a pinned Node.js 22 Alpine base, minimum patched BusyBox package versions and a non-root runtime. Unused package-manager tooling is removed from the final image. The dedicated synthetic workspace is bound to `http://127.0.0.1:4311`. ClamAV runs on the separate Compose network and exposes its scanner only on loopback port 43310 for local development. Uploaded PDF, PNG, JPEG and UTF-8 text documents are quarantined before scanning. Scanner outages leave files unavailable for download until a successful retry. The browser workspace supports generic notifications, appointment reminders, clinic-room assignments, consent review, temporary account suspensions, patient data export and email-code invitations.
+
+An installable Android companion uses the same role workspace through an origin-restricted native WebView. Use JDK 17, Android SDK platform 35 and build-tools 36. Set `ANDROID_HOME` or pass the SDK directory to `scripts/build-android.ps1 -SdkRoot <path>`. The signed local debug APK is written to `android/build/careplank-debug.apk`. For the companions, start the server with `PORT=4310` and `APP_ORIGIN=http://127.0.0.1:4310` in the process environment. An attached authorized Android emulator/device can use `adb reverse tcp:4310 tcp:4310` to reach the local desktop server. The iOS companion source and XcodeGen project specification live in `ios/`; building or simulating iOS requires macOS and Xcode.
+
+See [release verification](docs/RELEASE-VERIFICATION.md) for the measured testing phases and remaining gates. No hosted deployment is configured.
+
+## Enterprise roadmap capabilities
 
 - **Clinic, accounts and scheduling** — Clinic/provider directory, patient profile, consent and caregiver relationship, availability and appointment slots. Booking, reschedule/cancel, waitlists, provider schedule, reminders and race-safe appointment allocation.
 - **Secure care communication** — Role-scoped patient/provider messaging, attachments, delivery states, notifications and message access history. Scheduled video consultation using local signaling/media demos, waiting room, consent and session lifecycle.
@@ -18,7 +80,7 @@ Privacy-aware mobile coordination of appointments, shared records and communicat
 
 Patient, invited caregiver, clinician, clinic scheduler, records administrator, administrator.
 
-Planned stack: React Native/TypeScript, React Native Web where useful, native modules, secure storage, SQLite/TanStack Query, Node/TypeScript API, PostgreSQL, Redis, background queues, Android/iOS.
+The current stack is Node.js, SQLite, HTML, CSS and browser JavaScript. The enterprise roadmap includes React Native/TypeScript, native modules, secure storage, TanStack Query, PostgreSQL, Redis, background queues, Android and iOS.
 
 ## Roadmap
 
@@ -46,7 +108,7 @@ Planned stack: React Native/TypeScript, React Native Web where useful, native mo
 
 ## Local development
 
-M1 sets up pinned toolchains, reproducible local services and deterministic seed fixtures. M2–M7 implement the platform and domain modules. M9/M10 publish measured test and performance results and verified clean-clone instructions, original logo, actual final architecture, ERD, screenshots and demo. Hosted deployment remains optional.
+`npm run dev` watches the server source. `npm test` runs isolated HTTP integration tests with in-memory databases. `npm run test:e2e` starts an isolated browser-test server. A Dockerfile is included for a container build with separately configured HTTPS origin and provisioned synthetic accounts.
 
 ## Contributing and license
 
