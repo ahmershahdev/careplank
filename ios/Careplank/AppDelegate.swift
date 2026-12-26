@@ -63,7 +63,7 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         NotificationCenter.default.addObserver(self, selector: #selector(active), name: UIApplication.didBecomeActiveNotification, object: nil)
         unlock { [weak self] in self?.reconnect() }
     }
-    private func local(_ url: URL?) -> Bool {
+    func local(_ url: URL?) -> Bool {
         guard let url else { return false }
         return url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port && url.user == nil && url.password == nil
     }
@@ -113,11 +113,20 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         guard local(response.url), response.expectedContentLength >= 0, response.expectedContentLength <= 2 * 1024 * 1024, downloadTarget == nil else { completionHandler(nil); return }
-        let name = URL(fileURLWithPath: suggestedFilename).lastPathComponent
+        let name = Self.documentName(suggestedFilename)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true); downloadTarget = directory.appendingPathComponent(name.isEmpty ? "careplank-document" : name); completionHandler(downloadTarget) }
+        do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true); downloadTarget = directory.appendingPathComponent(name); completionHandler(downloadTarget) }
         catch { completionHandler(nil) }
     }
+    static func documentName(_ suggested: String) -> String {
+        let name = (suggested as NSString).lastPathComponent
+        guard !["", ".", "..", "/"].contains(name),
+              name.rangeOfCharacter(from: .controlCharacters) == nil else {
+            return "careplank-document"
+        }
+        return name
+    }
+
     func downloadDidFinish(_ download: WKDownload) {
         guard let downloadTarget else { return }
         let picker = UIDocumentPickerViewController(forExporting: [downloadTarget], asCopy: true)
