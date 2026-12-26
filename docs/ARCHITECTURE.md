@@ -1,48 +1,148 @@
-# Proposed architecture and logical data model
+# How Careplank works
 
-Privacy-aware mobile coordination of appointments, shared records and communication using synthetic patient data. The platform supports workflows and does not make clinical decisions.
+Careplank runs one Node.js application. All six roles share the same pages and
+database. The authenticated user, clinic, and current permissions determine which
+records appear and which changes the server accepts.
 
-The design is initially a modular application with purposeful service boundaries. Validate at M1, document decisions, and update at M10 to represent implemented services. Local Docker Compose provides deterministic backend/data/worker environments, while native clients run on supported device/emulator build profiles if relevant.
+## Architecture
 
 ```mermaid
-flowchart TD
-    U["React Native app and companion website/console"] --> A["TypeScript mobile domain and native adapters"]
-    A --> P["REST and real-time API (Node/TypeScript)"]
-    P --> D[Domain authorization and business invariants]
-    D --> B["PostgreSQL, Redis and device SQLite"]
-    D --> W["Job workers and sync / native integrations"]
-    W --> D
-    D --> Q[Quarantined uploads and scanned artifacts]
-    D --> O[Structured audit, metrics and traces]
-    W --> O
+flowchart LR
+    Browser["Browser / PWA"] --> App
+    Android["Android WebView"] --> App
+    iOS["iOS WKWebView"] --> App
+    App["Node.js HTTP server"] --> Identity["Identity and sessions"]
+    App --> Clinic["Scheduling, records and messages"]
+    App --> Upload["Upload quarantine"]
+    Identity --> DB[("SQLite")]
+    Clinic --> DB
+    Upload --> DB
+    Upload --> Scanner["ClamAV"]
+    Identity -.-> Outbox["Local email outbox"]
 ```
 
-## Logical ERD
+The browser and mobile companions load the same server-rendered HTML. The
+service worker returns a generic offline page when navigation fails. It never
+stores a private workspace for offline use. Android and iOS add device controls
+around their system browsers.
+
+The local demo writes synthetic mail to a private directory. A configured
+installation can use Resend and Google reCAPTCHA. These external providers are
+outside the default test setup. Docker Compose adds ClamAV to the application
+network. Without a successful scan, uploads stay unavailable for download.
+
+## Technology stack
+
+| Responsibility | Implementation | Source |
+| --- | --- | --- |
+| Pages and routing | Node.js HTTP, HTML, CSS, browser JavaScript | `src/server.js`, `src/views.js`, `public/` |
+| Account lifecycle | Node crypto, signed email codes, zxcvbn feedback | `src/auth.js`, `src/codes.js`, `src/invitations.js`, `src/recovery.js` |
+| Data and permissions | SQLite via `node:sqlite`, transactions and constraints | `src/store.js` |
+| Files | Format checks, quarantine, ClamAV | `src/attachments.js`, `compose.yaml` |
+| Video | WebRTC media between peers, local HTTP signaling | `public/app.js`, `src/server.js` |
+| Mobile | Java WebView and Swift WKWebView | `android/`, `ios/` |
+| Tests | Node test runner, Playwright, axe, Istanbul, k6, Robolectric, JaCoCo, XCTest | `tests/`, `scripts/`, `.github/workflows/` |
+
+## Scheduling and care ERD
+
+These diagrams show how the application uses the SQLite tables. Some
+foreign keys allow nulls even when a workflow requires a value. A user with the patient
+role owns an appointment. A provider links a clinician account to available
+slots. The slot can retain cancelled appointment rows over time.
 
 ```mermaid
 erDiagram
-    CLINIC ||--o{ PROVIDER : employs
-    PATIENT ||--o{ APPOINTMENT : books
-    PROVIDER ||--o{ APPOINTMENT : sees
-    PATIENT ||--o{ CONSENT_GRANT : grants
-    PATIENT ||--o{ RECORD : owns
-    APPOINTMENT ||--o{ VISIT_NOTE : records
-    CONVERSATION ||--o{ MESSAGE : contains
+    users ||--o{ appointments : books
+    users o|--o{ providers : represents
+    providers ||--o{ slots : offers
+    slots ||--o{ appointments : schedules
+    appointments ||--o| consultation : opens
+    appointments ||--o| room_assignments : reserves
+    rooms ||--o{ room_assignments : hosts
+    users ||--o{ grants : authorizes
+    users ||--o{ records : owns
+    records ||--o{ record_versions : retains
+    users ||--o{ tasks : receives
 ```
 
-## Planned technology
+| Table | Relationship or constraint |
+| --- | --- |
+| `users` | The role and clinic are columns on each account. Email is unique. |
+| `slots` | A provider can offer a start time only once. |
+| `appointments` | Each row points to a patient and a slot. The version changes when the booking changes. |
+| `room_assignments` | A room can have only one assignment at a given start time. |
+| `grants` | The patient and caregiver reference separate users. Their pair is unique. Access depends on expiry and revocation. |
+| `records` | The patient owns the record and the author is a separate user reference. |
+| `record_versions` | Record ID and version form a composite key. |
+| `tasks` | The patient and author are separate references. A task tracks its due date, completion, and version. |
 
-| Layer | Approach |
-|---|---|
-| Stack | React Native/TypeScript, React Native Web where useful, native modules, secure storage, SQLite/TanStack Query, Node/TypeScript API, PostgreSQL, Redis, background queues, Android/iOS |
-| Domain specialization | Secure storage, push, camera/microphone permissions, WebRTC local signaling, accessible mobile flows. |
-| Quality | Jest and React Native Testing Library, Detox or Maestro native E2E, backend TypeScript coverage, Playwright for companion web pages/console, k6, Docker Compose |
-| Operations | Docker Compose, GitHub Actions, local seeded environments, health checks and observability |
+## Identity and access ERD
 
-## Design and ownership
+```mermaid
+erDiagram
+    users ||--o| profiles : configures
+    users ||--o| credentials : authenticates
+    users o|--o{ sessions : uses
+    sessions ||--o| email_challenges : binds
+    users ||--o{ email_challenges : verifies
+    credentials ||--o| password_resets : recovers
+    sessions ||--o| password_resets : binds
+    users ||--o{ invitations : sends
+    users ||--o| suspensions : receives
+    users ||--o| suspension_appeals : requests
+    users ||--o{ mutations : submits
+```
 
-- Separate presentation, domain behavior, application services, adapter/repository contracts, persistence and controlled workers. Choose data modeling, validation and transactions based on integrity requirements. Avoid unnecessary microservices and dependencies.
-- Keep authoritative state in authorized application services, with scoped identifiers and ownership. Document job isolation, APIs, event schemas, signatures, replay, retry and concurrency. Mobile clients use versioned local state and reconnect reconciliation, while backend services validate permissions/invariants.
-- Maintain API schema, migration/seed, integration simulator, model/data licensing where relevant, accessibility and documentation. No hardcoded credentials, sensitive sample records or real payment/medical/financial actions in demo environments.
-- Define roles: Patient, invited caregiver, clinician, clinic scheduler, records administrator, administrator. Establish an access matrix and data/field restrictions, audit history and deletion/retention behavior before implementing modules.
-- In M1 pin toolchains and dependency versions, establish local run/test commands and meaningful ADRs. In M10 update diagrams and include final screenshots and verified build/test evidence.
+An anonymous session can hold a challenge before sign-in. Account recovery
+invalidates earlier sessions. A suspended account can verify its email to
+request review without creating an authenticated session. Administrators see
+requests from their own clinic.
+
+## Communication and files
+
+```mermaid
+erDiagram
+    users ||--o{ messages : sends
+    users ||--o{ messages : receives
+    users ||--o{ notifications : receives
+    users ||--o{ requests : submits
+    users ||--o{ attachments : uploads
+    messages |o..o{ attachments : "message target"
+    records |o..o{ attachments : "record target"
+    appointments ||--o| signals : negotiates
+```
+
+The two dashed relationships represent alternatives. Each attachment has one
+`kind` and one `target_id`. The application resolves this pair to a record or
+message and checks permission at download time. These are application-level
+references. SQLite enforces the separate uploader reference.
+
+## What happens when two people book the same slot?
+
+```mermaid
+sequenceDiagram
+    participant P as Patient
+    participant S as Server
+    participant D as SQLite
+    P->>S: Submit slot, request ID and form token
+    S->>S: Check session, role and clinic
+    S->>D: Start transaction and check previous request
+    alt Request already applied
+        D-->>S: Return recorded result
+    else Slot available
+        S->>D: Save booking, audit event and request result
+        D-->>S: Commit
+    else Slot taken
+        D-->>S: Reject conflicting booking
+    end
+    S-->>P: Show result or ask for another slot
+```
+
+The booking tests use concurrent clients. The separate k6 workload measures
+authenticated overview reads. Neither measurement estimates production capacity.
+
+## Scope boundaries
+
+The current companion apps reuse the web workspace. React Native, a TypeScript
+API, PostgreSQL, Redis, and separate queue workers remain roadmap proposals.
+The demo contains synthetic data and makes no clinical decisions.
