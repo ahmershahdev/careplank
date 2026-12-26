@@ -61,8 +61,12 @@ command(["run", "check"]);
 command(["test"]);
 const audit = command(["audit", "--json"], { capture: true });
 writeFileSync(resolve(reportDir, "npm-audit.json"), audit.stdout);
-if (audit.status !== 0)
-  throw new Error("Dependency audit reported vulnerabilities.");
+if (audit.status !== 0) {
+  const report = JSON.parse(audit.stdout || "{}");
+  throw new Error(report.metadata?.vulnerabilities?.total > 0
+    ? "Dependency audit reported vulnerabilities."
+    : "Dependency audit unavailable. Check runtime/reports/npm-audit.json and retry.");
+}
 const sbom = command(["sbom", "--sbom-format", "cyclonedx"], { capture: true });
 if (sbom.status !== 0) throw new Error("SBOM generation failed.");
 writeFileSync(resolve(reportDir, "sbom.cyclonedx.json"), sbom.stdout);
