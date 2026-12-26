@@ -1,3 +1,6 @@
+import { createInvitations } from "../src/invitations.js";
+import { createRecovery } from "../src/recovery.js";
+import { codeProof, signingKey } from "../src/codes.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -17,7 +20,7 @@ import {
   emailDelivery,
   verificationSecret,
 } from "../src/auth.js";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { writeFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -509,6 +512,23 @@ test("credential validation and local mail fail closed", async () => {
       },
     });
     await assert.rejects(broken.issue(session, account));
+    const unavailable = createEmailVerification(s, {
+      deliver: async () => {
+        throw new Problem(503, "Synthetic outage");
+      },
+    });
+    await assert.rejects(
+      unavailable.issue(session, account),
+      /Synthetic outage/,
+    );
+    assert.throws(() =>
+      verificationSecret(join(dir, "missing", "sample.sqlite"), ""),
+    );
+    assert.throws(() => signingKey(join(dir, "missing", "sample.sqlite")));
+    assert.throws(() => captchaSettings({}), /Incomplete/);
+    const invalidKey = join(dir, "invalid");
+    writeFileSync(invalidKey + ".codes.pem", "This is a test fixture");
+    assert.throws(() => signingKey(invalidKey));
     assert.equal(broken.get(session), null);
     let code;
     const verification = createEmailVerification(s, {
@@ -584,5 +604,141 @@ test("invitation and provisioning addresses use the same normalization policy", 
     "a@" + "x".repeat(64) + ".com",
   ]) {
     assert.throws(() => emailValue(email), Problem);
+  }
+});
+
+test("a clinician can update only their own professional identity", () => {
+  fixture((s, user, mutate) => {
+    const profile = {
+      display_name: "Dr. Leila Khan",
+      phone: "555 0100",
+      timezone: "UTC",
+    };
+    const other = user("clinician2");
+    mutate("clinician", "profile", { ...profile, id: other.id });
+    assert.equal(user("clinician").name, profile.display_name);
+    const provider = s.get(
+      "SELECT * FROM providers WHERE user_id=?",
+      "clinician",
+    );
+    assert.equal(provider.name, profile.display_name);
+    assert.equal(provider.initials, "LK");
+    assert.equal(user(other.id).name, other.name);
+    denied(() => mutate("patient", "profile", profile), 403);
+    denied(
+      () =>
+        mutate("clinician", "profile", {
+          ...profile,
+          display_name: "Dr. Change",
+          timezone: "Unknown/Place",
+        }),
+      400,
+    );
+    assert.equal(user("clinician").name, profile.display_name);
+  });
+});
+
+test("local verification requires a fresh single-use challenge for this session and form", async () => {
+  for (const mode of ["off", "local", "adaptive", "v2", "v3"])
+    assert.throws(() => captchaSettings({ RECAPTCHA_MODE: mode }));
+  const settings = captchaSettings({}, true);
+  const widget = captchaView(settings, false, "browser", "signup");
+  const verify = (token, session = "browser", action = "signup") =>
+    verifyCaptcha(
+      settings,
+      { captcha_token: token },
+      "localhost",
+      undefined,
+      action,
+      session,
+    );
+  await assert.rejects(verify(undefined));
+  await assert.rejects(verify(widget.site, "another"));
+  await assert.rejects(verify(widget.site, "browser", "login"));
+  assert.equal(await verify(widget.site), true);
+  await assert.rejects(verify(widget.site));
+  assert.equal(captchaSettings({ RECAPTCHA_MODE: "off" }, true).mode, "local");
+});
+
+test("appointment reminders reach both participants once per revision", () => {
+  fixture((s) => {
+    const starts = new Date(Date.now() + 3600000).toISOString();
+    s.run(
+      "UPDATE slots SET starts=? WHERE id=(SELECT slot_id FROM appointments WHERE id='visit-1')",
+      starts,
+    );
+    s.runReminders();
+    s.runReminders();
+    const recipients = s.all(
+      "SELECT recipient FROM notifications WHERE event='appointment.reminder' AND reference LIKE 'visit-1:%' ORDER BY recipient",
+    );
+    assert.deepEqual(
+      recipients.map((row) => row.recipient),
+      ["clinician", "patient"],
+    );
+  });
+});
+
+test("delivery failures invalidate pending codes and collisions are retried", async () => {
+  const s = openStore(":memory:");
+  try {
+    s.seed();
+    await s.provision("patient", "synthetic-password-for-resets");
+    const session = { token: "recovery-session" };
+    s.run(
+      "INSERT INTO sessions VALUES(?,?,?,?)",
+      session.token,
+      null,
+      "csrf",
+      Date.now() + 1800000,
+    );
+    let tick = Date.now();
+    const admin = s.get("SELECT * FROM users WHERE id='admin'");
+    const invite = {
+      role: "patient",
+      name: "Invitation fixture",
+      email: "fixture@example.invalid",
+    };
+    const proof = codeProof(Buffer.alloc(32, 1));
+    let comparisons = 0,
+      fail = false;
+    const config = {
+      clock: () => tick,
+      proof: { seal: proof.seal, matches: () => comparisons++ % 2 === 0 },
+      demo: true,
+      deliver: async () => {
+        if (fail) throw new Error("Offline");
+      },
+    };
+    const recovery = createRecovery(s, config);
+    const invitations = createInvitations(s, config);
+    const email = "patient@example.invalid";
+    await recovery.request({ token: "expired" }, email);
+    assert.equal(s.get("SELECT COUNT(*) n FROM password_resets").n, 0);
+    await recovery.request(session, email);
+    await invitations.issue(admin, invite);
+    tick += 61000;
+    await assert.rejects(
+      invitations.issue({ ...admin, clinic: "other" }, invite),
+      { status: 403 },
+    );
+    fail = true;
+    await assert.rejects(recovery.request(session, email), /Offline/);
+    await assert.rejects(invitations.issue(admin, invite), { status: 503 });
+    assert.equal(comparisons, 4);
+    const unavailable = createInvitations(s, {
+      ...config,
+      deliver: async () => {
+        throw new Problem(503, "Delivery unavailable");
+      },
+    });
+    await assert.rejects(
+      unavailable.issue(admin, invite),
+      /Delivery unavailable/,
+    );
+    assert.equal(s.get("SELECT COUNT(*) n FROM password_resets").n, 0);
+    assert.equal(s.get("SELECT COUNT(*) n FROM invitations").n, 0);
+  } finally {
+    s.db.close();
   }
 });
