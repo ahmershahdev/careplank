@@ -1,10 +1,5 @@
-import {
-  createHmac,
-  randomBytes,
-  randomInt,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { newCode, codeProof } from "./codes.js";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Problem, requireValue } from "./store.js";
@@ -55,6 +50,12 @@ export function emailDelivery({
   if (key && from)
     return async ({ recipient, code, id, purpose = "sign-in" }) => {
       const invitation = purpose === "invitation";
+      const recovery = purpose === "reset";
+      const label = recovery
+        ? "password reset"
+        : invitation
+          ? "invitation"
+          : "verification";
       const response = await fetcher("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -65,11 +66,9 @@ export function emailDelivery({
         body: JSON.stringify({
           from,
           to: [recipient],
-          subject: invitation
-            ? "Your Careplank invitation code"
-            : "Your Careplank verification code",
-          text: `Your Careplank ${invitation ? "invitation" : "verification"} code is ${code}. It expires in 10 minutes and can only be used once. Open the Careplank ${invitation ? "invitation" : "sign-in"} page. If you did not request this code, you can ignore this email.`,
-          html: `<div style="font-family:Arial,sans-serif;background:#eef5fd;padding:32px;color:#142d48"><div style="max-width:420px;margin:auto;background:white;padding:32px;border-radius:20px"><h2>Careplank</h2><p>${invitation ? "Accept your clinic invitation" : "Verify your sign-in"} with the code below.</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#1758ac">${code}</p><p>This code expires in 10 minutes and can be used once.</p><p>If you did not request this code, ignore this email.</p></div></div>`,
+          subject: `Your Careplank ${label} code`,
+          text: `Your Careplank ${label} code is ${code}. It expires in 10 minutes and can only be used once. Open the Careplank ${recovery ? "password reset" : invitation ? "sign-up" : "sign-in"} page. If you did not request this code, you can ignore this email.`,
+          html: `<div style="font-family:Arial,sans-serif;background:#eef5fd;padding:32px;color:#142d48"><div style="max-width:420px;margin:auto;background:white;padding:32px;border-radius:20px"><h2>Careplank</h2><p>${recovery ? "Reset your password" : invitation ? "Accept your clinic invitation" : "Verify your sign-in"} with the code below.</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#1758ac">${code}</p><p>This code expires in 10 minutes and can be used once.</p><p>If you did not request this code, ignore this email.</p></div></div>`,
         }),
         signal: AbortSignal.timeout(12_000),
       });
@@ -103,10 +102,20 @@ export function emailDelivery({
 
 export function createEmailVerification(
   store,
-  { deliver, clock = Date.now, secret = randomBytes(32) },
+  {
+    deliver,
+    clock = Date.now,
+    secret = randomBytes(32),
+    proof = codeProof(secret),
+  },
 ) {
-  const digest = (id, code) =>
-    createHmac("sha256", secret).update(`${id}:${code}`).digest();
+  const context = (row) => [
+    "login",
+    row.id,
+    row.session_token,
+    row.user_id,
+    row.expires,
+  ];
   const challenge = (session) =>
     store.get(
       "SELECT v.*,u.email,c.password_hash FROM email_challenges v JOIN users u ON u.id=v.user_id JOIN credentials c ON c.user_id=u.id WHERE v.session_token=?",
@@ -126,7 +135,7 @@ export function createEmailVerification(
     return current(session, row) ? row : null;
   };
   async function issue(session, account, resend = false) {
-    let code = randomInt(1_000_000).toString().padStart(6, "0");
+    let code = newCode();
     const id = randomUUID();
     const created = clock();
     const result = store.tx(() => {
@@ -168,12 +177,13 @@ export function createEmailVerification(
         );
       if (accountChallenge)
         while (
-          timingSafeEqual(
-            Buffer.from(accountChallenge.digest, "hex"),
-            digest(accountChallenge.id, code),
+          proof.matches(
+            context(accountChallenge),
+            code,
+            accountChallenge.digest,
           )
         )
-          code = randomInt(1_000_000).toString().padStart(6, "0");
+          code = newCode();
       requireValue(
         store.get(
           "SELECT user_id FROM credentials WHERE user_id=? AND password_hash=?",
@@ -194,7 +204,10 @@ export function createEmailVerification(
         id,
         account.id,
         account.password_hash,
-        digest(id, code).toString("hex"),
+        proof.seal(
+          ["login", id, session.token, account.id, created + CODE_TTL],
+          code,
+        ),
         created,
         created + CODE_TTL,
       );
@@ -240,10 +253,7 @@ export function createEmailVerification(
           message:
             "This code has expired or is unavailable. Start sign-in again.",
         };
-      const valid =
-        typeof code === "string" &&
-        /^\d{6}$/.test(code) &&
-        timingSafeEqual(Buffer.from(row.digest, "hex"), digest(row.id, code));
+      const valid = proof.matches(context(row), code, row.digest);
       if (!valid) {
         store.run(
           "UPDATE email_challenges SET attempts=attempts+1 WHERE session_token=? AND id=?",
@@ -265,10 +275,43 @@ export function createEmailVerification(
   return { get, issue, verify, resendDelay: RESEND_DELAY };
 }
 
-export function captchaSettings(env = process.env) {
-  const mode = env.RECAPTCHA_MODE || "off";
+export function captchaSettings(env = process.env, localDemo = false) {
+  const mode = env.RECAPTCHA_MODE || (localDemo ? "local" : "adaptive");
+  // Older local .env files used "off". Always require a challenge instead.
+  if (localDemo && ["local", "off"].includes(mode)) {
+    const challenges = new Map();
+    return {
+      mode: "local",
+      issue(session, action) {
+        const now = Date.now();
+        for (const [id, item] of challenges)
+          if (item.expires <= now) challenges.delete(id);
+        requireValue(
+          challenges.size < 5000,
+          503,
+          "Verification is busy. Try again shortly.",
+        );
+        const id = randomUUID();
+        challenges.set(id, { session, action, expires: now + 120000 });
+        return { version: "local", site: id };
+      },
+      consume(token, session, action) {
+        const item = challenges.get(token);
+        requireValue(
+          item &&
+            item.session === session &&
+            item.action === action &&
+            item.expires > Date.now(),
+          403,
+          "Complete the local verification again. Checks expire after two minutes.",
+        );
+        challenges.delete(token);
+        return true;
+      },
+    };
+  }
   requireValue(
-    ["off", "v2", "v3", "adaptive"].includes(mode),
+    ["v2", "v3", "adaptive"].includes(mode),
     500,
     "Invalid reCAPTCHA mode.",
   );
@@ -283,7 +326,6 @@ export function captchaSettings(env = process.env) {
   const threshold = Number(env.RECAPTCHA_V3_THRESHOLD || 0.5);
   const available = (version) => Boolean(version.site && version.secret);
   const enabled =
-    mode === "off" ||
     (mode === "v2" && available(v2)) ||
     (mode === "v3" && available(v3)) ||
     (mode === "adaptive" && available(v2) && available(v3));
@@ -295,8 +337,13 @@ export function captchaSettings(env = process.env) {
   return { mode, v2, v3, threshold };
 }
 
-export function captchaView(settings, fallback = false) {
-  if (settings.mode === "off") return null;
+export function captchaView(
+  settings,
+  fallback = false,
+  session,
+  action = "login",
+) {
+  if (settings.mode === "local") return settings.issue(session, action);
   const version =
     settings.mode === "v2" || (settings.mode === "adaptive" && fallback)
       ? "v2"
@@ -304,8 +351,16 @@ export function captchaView(settings, fallback = false) {
   return { version, site: settings[version].site };
 }
 
-export async function verifyCaptcha(settings, data, hostname, fetcher = fetch) {
-  if (settings.mode === "off") return true;
+export async function verifyCaptcha(
+  settings,
+  data,
+  hostname,
+  fetcher = fetch,
+  action = "login",
+  session,
+) {
+  if (settings.mode === "local")
+    return settings.consume(data.captcha_token, session, action);
   const version = data.captcha_version;
   requireValue(
     version === "v2" || version === "v3",
@@ -356,7 +411,7 @@ export async function verifyCaptcha(settings, data, hostname, fetcher = fetch) {
     age <= 120_000;
   const score =
     version === "v2" ||
-    (response.action === "login" &&
+    (response.action === action &&
       typeof response.score === "number" &&
       response.score >= settings.threshold &&
       response.score <= 1);
