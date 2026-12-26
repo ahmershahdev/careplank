@@ -1,3 +1,4 @@
+import { dockerExecutable } from "./docker-executable.js";
 import {
   cpSync,
   mkdirSync,
@@ -39,7 +40,7 @@ const gitleaks =
 const trivy =
   "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36";
 function docker(args) {
-  const result = spawnSync("docker", args, {
+  const result = spawnSync(dockerExecutable(), args, {
     encoding: "utf8",
     stdio: "inherit",
   });
@@ -73,7 +74,10 @@ if (secrets !== 0) {
 }
 const imageTar = resolve(reports, "careplank-image.tar");
 const sourceOnly = process.argv.includes("--source-only");
-if (!sourceOnly && docker(["save", "--output", imageTar, "careplank:local"]) !== 0)
+if (
+  !sourceOnly &&
+  docker(["save", "--output", imageTar, "careplank:local"]) !== 0
+)
   throw new Error("Container image export failed.");
 let scan = null;
 if (!sourceOnly) {
@@ -103,7 +107,10 @@ if (!sourceOnly) {
   ]);
   if (created !== 0) throw new Error("Container scanner creation failed.");
   try {
-    if (docker(["cp", imageTar, containerName + ":/root/careplank-image.tar"]) !== 0)
+    if (
+      docker(["cp", imageTar, containerName + ":/root/careplank-image.tar"]) !==
+      0
+    )
       throw new Error("Container image could not be copied for scanning.");
     scan = docker(["start", "-a", containerName]);
   } finally {
@@ -121,7 +128,11 @@ if (existsSync(resolve(reports, "gitleaks.json")))
       readFileSync(resolve(reports, "gitleaks.json"), "utf8") || "[]",
     ) ?? []
   ).length;
-if (!sourceOnly && scan === 0 && existsSync(resolve(reports, "trivy-image.json"))) {
+if (
+  !sourceOnly &&
+  scan === 0 &&
+  existsSync(resolve(reports, "trivy-image.json"))
+) {
   const report = JSON.parse(
     readFileSync(resolve(reports, "trivy-image.json"), "utf8"),
   );
@@ -131,12 +142,18 @@ if (!sourceOnly && scan === 0 && existsSync(resolve(reports, "trivy-image.json")
       summary.containerVulnerabilities[entry.Severity] =
         (summary.containerVulnerabilities[entry.Severity] ?? 0) + 1;
 }
-if (summary.containerVulnerabilities?.CRITICAL || summary.containerVulnerabilities?.HIGH) {
+if (
+  summary.containerVulnerabilities?.CRITICAL ||
+  summary.containerVulnerabilities?.HIGH
+) {
   console.log("High or critical container vulnerabilities require review.");
   process.exitCode = 1;
 }
 writeFileSync(
-  resolve(reports, sourceOnly ? "source-security-summary.json" : "security-summary.json"),
+  resolve(
+    reports,
+    sourceOnly ? "source-security-summary.json" : "security-summary.json",
+  ),
   JSON.stringify(summary, null, 2),
 );
 console.log(JSON.stringify(summary));

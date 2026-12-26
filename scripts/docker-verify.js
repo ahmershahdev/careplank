@@ -1,3 +1,4 @@
+import { dockerExecutable } from "./docker-executable.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -6,7 +7,7 @@ import { scanWithClamAV } from "../src/attachments.js";
 
 const base = "http://127.0.0.1:4311";
 const compose = (...args) =>
-  execFileSync("docker", ["compose", ...args], { stdio: "inherit" });
+  execFileSync(dockerExecutable(), ["compose", ...args], { stdio: "inherit" });
 async function waitFor(predicate, label, timeoutMs = 300_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
