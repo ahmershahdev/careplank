@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private LinearLayout unavailable;
     private PermissionRequest mediaRequest;
+    private boolean pausedForPermission;
     private ValueCallback<Uri[]> fileCallback;
     private String downloadUrl;
     private long backgroundTime = -1;
@@ -81,7 +82,13 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){failed=false;unavailable.setVisibility(View.GONE);}
-            @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){if(req.isForMainFrame()){failed=true;unavailable.setVisibility(View.VISIBLE);}}
+            @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError error) {
+                if (req.isForMainFrame()) {
+                    failed = true;
+                    web.setVisibility(View.INVISIBLE);
+                    unavailable.setVisibility(View.VISIBLE);
+                }
+            }
             @Override public void onPageFinished(WebView view,String url){if(!failed){unavailable.setVisibility(View.GONE);if(backgroundTime<0&&!checkingLock)web.setVisibility(View.VISIBLE);}}
         });
         web.setWebChromeClient(new WebChromeClient(){
@@ -212,6 +219,27 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         if (checkingLock) return;
+        // A permission dialog pauses the activity without leaving the consultation.
+        pausedForPermission = mediaRequest != null;
+        if (!pausedForPermission) pauseWorkspace();
+    }
+
+    @Override protected void onStop() {
+        if (pausedForPermission) {
+            cancelMediaRequest();
+            pauseWorkspace();
+        }
+        super.onStop();
+    }
+
+    private void cancelMediaRequest() {
+        if (mediaRequest != null) {
+            mediaRequest.deny();
+            mediaRequest = null;
+        }
+    }
+
+    private void pauseWorkspace() {
         backgroundTime = SystemClock.elapsedRealtime();
         web.setVisibility(View.INVISIBLE);
         web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null);
@@ -220,6 +248,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        pausedForPermission = false;
         web.onResume();
         long pausedAt = backgroundTime;
         backgroundTime = -1;
@@ -228,5 +257,5 @@ public final class MainActivity extends Activity {
         refreshWorkspace();
     }
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(mediaRequest!=null)mediaRequest.deny();if(fileCallback!=null)fileCallback.onReceiveValue(null);web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){cancelMediaRequest();if(fileCallback!=null)fileCallback.onReceiveValue(null);web.destroy();super.onDestroy();}
 }

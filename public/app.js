@@ -454,7 +454,17 @@ const video = document.querySelector("#local-video");
 const placeholder = document.querySelector("#video-placeholder");
 const mediaStatus = document.querySelector("#media-status");
 let media;
+let mediaEpoch = 0;
+function acceptMedia(stream, epoch) {
+  // Permission can arrive after navigation or a switch from preview to a call.
+  if (epoch !== mediaEpoch) {
+    stream.getTracks().forEach((track) => track.stop());
+    return false;
+  }
+  return true;
+}
 function stopCamera() {
+  mediaEpoch++;
   media?.getTracks().forEach((track) => track.stop());
   media = undefined;
   if (video) {
@@ -476,11 +486,14 @@ camera?.addEventListener("click", async () => {
     return;
   }
   camera.disabled = true;
+  const epoch = mediaEpoch;
   try {
-    media = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       video: true,
       audio: false,
     });
+    if (!acceptMedia(stream, epoch)) return;
+    media = stream;
     video.srcObject = media;
     video.hidden = false;
     placeholder.hidden = true;
@@ -490,7 +503,7 @@ camera?.addEventListener("click", async () => {
     mediaStatus.textContent =
       "Camera unavailable. Check your browser permission or continue without a camera.";
   } finally {
-    camera.disabled = false;
+    if (epoch === mediaEpoch) camera.disabled = false;
   }
 });
 window.addEventListener("pagehide", stopCamera);
@@ -626,18 +639,22 @@ if (callRoom && connect) {
     connect.disabled = true;
     stopCamera();
     camera.disabled = true;
+    const epoch = mediaEpoch;
     try {
       await refresh();
+      if (epoch !== mediaEpoch) return;
       if (!state.patientReady || !state.clinicianReady || state.ended)
         throw new Error("Both participants must confirm readiness.");
       if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection)
         throw new Error(
           "Calls require a secure browser with camera and microphone support.",
         );
-      callMedia = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: true,
         audio: true,
       });
+      if (!acceptMedia(stream, epoch)) return;
+      callMedia = stream;
       video.srcObject = callMedia;
       video.hidden = false;
       placeholder.hidden = true;

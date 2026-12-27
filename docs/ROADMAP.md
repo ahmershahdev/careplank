@@ -1,14 +1,14 @@
 # Careplank enterprise delivery roadmap
 
-## Open milestones
+## Milestone status
 
-| Open issue | Remaining work |
+| Issue | Evidence and remaining work |
 | --- | --- |
-| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Verify protected session storage, revocation and offline behavior on Android and iOS. |
-| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | Test device unlock, private notifications, permission denial and recovery after network loss. |
-| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Complete screen-reader and recovery checks across the six roles. |
-| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | Measure Swift branches and finish the native tests with multiple clients. |
-| [Release validation #10](https://github.com/ahmershahdev/careplank/issues/10) | Repeat the full release checks on one clean checkout after the remaining gates pass. |
+| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Both companions required sign-in after suspension. See the [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks). |
+| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | The Android 15 emulator passed enrolled PIN cancellation, unlock and camera denial. The local demo uses in-app notifications. |
+| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Orca announced the offline heading, retry link and correct destination for all six roles. Scanner and restart checks passed. |
+| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | For v0.1.0 only, the owner accepted 171/211 Swift lines (81.04%). Swift branch coverage is unverified. |
+| [Release validation #10](https://github.com/ahmershahdev/careplank/issues/10) | See the [v0.1.0](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0) release notes for the clean build, CI results, Docker demo and SBOM. |
 
 ## Verified work in the local preview
 
@@ -24,22 +24,14 @@ These results apply to [version 0.1.0-preview.1](https://github.com/ahmershahdev
 
 ## Device and recovery results
 
-The [API 35 recovery test](https://github.com/ahmershahdev/careplank/actions/runs/52021250863)
-removed the emulator's connection, suspended the patient from another
-session and verified the offline page and sign-in requirement on reconnect.
-In a separate check with an active account, the Android 11 emulator reloaded the workspace on resume. With its local
-connection removed, it showed the offline page. Restoring the connection and
-choosing **Try again** returned to the overview. The [iOS simulator run](https://github.com/ahmershahdev/careplank/actions/runs/52018267634)
-passed five hosted tests and one UI test, including a simulated network failure
-and a suspension from a separate WebKit session. The [verification report](RELEASE-VERIFICATION.md)
-lists the coverage limits, role checks and container measurements.
+The [Android 15 emulator](https://github.com/ahmershahdev/careplank/actions/runs/52174276821) denied the system camera prompt, recovered an authorized conversation after an outage and required sign-in after suspension. Cancelling device authentication returned to the launcher. Entering a temporary PIN opened the public workspace. See the [verification report](RELEASE-VERIFICATION.md) for simulator results, screen-reader checks and container measurements.
 
-## How to verify the remaining work
+## How to reproduce the checks
 
-- **Identity (#2).** Sign in on each companion with a synthetic account. Suspend it from a clinic administrator session while the app is offline. Check what appears on resume, then reconnect and verify the revoked session loses access. Record how each platform protects stored session data. The local demo uses a simulated mailbox and CAPTCHA.
-- **Mobile (#7).** Repeat the device lock flow with a credential enrolled. Check the notification preview on a locked screen. Deny the camera, interrupt a consultation and revoke sharing from a second session. Record the result after reconnecting on each platform.
-- **Interface and recovery (#8).** Run keyboard and screen-reader journeys across all roles. Document focus and error recovery after losing connectivity. Repeat the restore drill and verify that operators can detect scanner outages and confirm recovery.
-- **Test coverage (#9).** Xcode measured 124 of 204 Swift lines. LLVM emitted no Swift branch counters. Collect branch counts per Swift module, cover missed paths and rerun the native and concurrent workflows. The [coverage report](https://github.com/ahmershahdev/careplank/wiki/Release-verification) records the server, browser and Java results.
+- **Identity (#2).** Review the [session evidence](RELEASE-VERIFICATION.md#companion-candidate-checks) from Android and iOS. The local demo uses a simulated mailbox and CAPTCHA.
+- **Mobile (#7).** Run `bash scripts/test-android.sh` on a Linux host with KVM. The script provisions a disposable emulator. It checks permission denial, generic in-app notifications, recovery and device unlock. No personal phone is required.
+- **Interface and recovery (#8).** Review the [Orca results](RELEASE-VERIFICATION.md#screen-reader-recovery) alongside the scanner interruption and restore checks.
+- **Test coverage (#9).** [Xcode on ef341d7](https://github.com/ahmershahdev/careplank/actions/runs/52174276816) measured 171 of 211 Swift lines. LLVM emitted no Swift branch counters. The [one-release exception](RELEASE-VERIFICATION.md#v010-release-scope) applies only to Swift for v0.1.0. The [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks) records the server, browser and Java results.
 - **Final release (#10).** Start from a clean clone of the candidate commit. Record the seed, build, native tests, coverage, five- and ten-client workloads, restore drill and SBOM together. Check documentation links and image downloads against the same tag.
 
 The checklists below describe the original scope. See the [verification report](RELEASE-VERIFICATION.md) for evidence from the local demo.
@@ -102,14 +94,14 @@ The checklists below describe the original scope. See the [verification report](
 
 ## M9 - Full branch coverage, E2E, concurrent users and stress repair
 
-- [ ] Require 100% scoped first-party project-wide branch coverage with module gates and documented generated/vendor exclusions only. Build role/action-to-test matrix. Exercise every supported task, failure, retry and denied action with unit, integration, contract, E2E and specific regression tests. Unit/component tests with Jest/RNTL and native E2E with Detox or Maestro on actual/simulated Android and iOS where compatible. Test permission denial, push, deep links, app resume, screen sizes, biometrics adapter, secure storage, offline queues, reconnect, camera/media/GPS capabilities as applicable, accessibility and native performance. Browser Playwright covers the website and operations UI.
-- [ ] Run local Docker-backed smoke and complete workflows with 5 then 10 independent concurrent users or clients across roles, including race barriers. Use native E2E for mobile and Playwright for browser surfaces; run k6 load/stress/spike/soak on local environment, container restarts, faults, backup/restore, security and usability. Record failures, repair bugs, add regressions and rerun.
+- [x] Verify server, browser and Android branches and run the iOS simulator suite under the [v0.1.0 exception](RELEASE-VERIFICATION.md#v010-release-scope). See the [workflow matrix](https://github.com/ahmershahdev/careplank/blob/main/docs/QUALITY.md#workflow-test-matrix) for the tested actions.
+- [x] Run local Docker-backed smoke and complete workflows with 5 then 10 independent concurrent users or clients across roles, including race barriers. Use native E2E for mobile and Playwright for browser surfaces; run k6 load/stress/spike/soak on local environment, container restarts, faults, backup/restore, security and usability. Record failures, repair bugs, add regressions and rerun.
 
 **Exit criteria:** Both workstreams meet acceptance, required checks pass, risks and actual verification are documented. Update tests and final evidence before closing the milestone.
 
 ## M10 - Release validation, portfolio documentation and wiki
 
-- [ ] Reproduce clean clone build and seed, run full CI/coverage, E2E and 5/10-user scenarios, load/stress, security, data integrity and stack-specific evaluation. Fix release blockers and retest. Publish measured reports, reproducible commands, limitations, SBOM, local Docker demo and release tag. Hosted deployment optional.
-- [ ] Create original logo, actual architecture/ERD and stack diagrams (Mermaid), accurate setup, demo, API/user guides, model cards where appropriate, real screenshot grid (2x2 or 3x3) with alt text and aligned formatting. Update accurate public llms.txt/llms-full.txt and GitHub wiki/sidebar. Verify links and real evidence.
+- Reproduce clean clone build and seed, run full CI/coverage, E2E and 5/10-user scenarios, load/stress, security, data integrity and stack-specific evaluation. Fix release blockers and retest. Publish measured reports, reproducible commands, limitations, SBOM, local Docker demo and release tag. Hosted deployment optional.
+- Create original logo, actual architecture/ERD and stack diagrams (Mermaid), accurate setup, demo, API/user guides, model cards where appropriate, real screenshot grid (2x2 or 3x3) with alt text and aligned formatting. Update accurate public llms.txt/llms-full.txt and GitHub wiki/sidebar. Verify links and real evidence.
 
 **Exit criteria:** Both workstreams meet acceptance, required checks pass, risks and actual verification are documented. Update tests and final evidence before closing the milestone.

@@ -4,6 +4,73 @@ Creator and maintainer: [Ahmer Shah](https://ahmershah.dev/). Support: [support@
 
 This report records Careplank's local synthetic-data implementation and the actual validation phases. Hosted deployment is excluded from the current scope. The application remains a demonstration and is unsuitable for real medical data without further production security, operational and regulatory assessment.
 
+## v0.1.0 release scope
+
+The owner approved a Swift coverage exception for issues #9 and #10 for this local, synthetic-data release only. Xcode measured **171 of 211 executable lines (81.04%)**. LLVM emitted no Swift branch counters. Swift and project-wide branch coverage remain unverified. The strict `--release` gate remains in place for future releases.
+
+The [simulator suite](https://github.com/ahmershahdev/careplank/actions/runs/52175169148) passed eight hosted tests and two UI tests. The [Android emulator](https://github.com/ahmershahdev/careplank/actions/runs/52175169132) passed the recovery checks. Neither run used a physical phone. Successful biometric unlock on hardware remains untested. [Repository CI](https://github.com/ahmershahdev/careplank/actions/runs/52175169187) covered the server, browser and concurrent workflows. See the [v0.1.0](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0) assets for the final build results and dependency inventory.
+
+## Companion candidate checks
+
+On `ef341d7`, [repository CI](https://github.com/ahmershahdev/careplank/actions/runs/52174276873) passed 50 server tests and 39 browser tests. All 365 browser branches ran. Five and ten distinct clients completed the role checks. Ten patients competed for one slot and nine received HTTP 409.
+
+The [iOS simulator](https://github.com/ahmershahdev/careplank/actions/runs/52174276816) passed eight hosted tests and two UI tests. The platform challenge covered the workspace before confirmation. The separate synthetic sign-in tests verified revocation, reconnect, message privacy, simulated camera denial and five and ten independent WebKit sessions. Xcode measured **171/211 Swift lines (81.04%)**. LLVM reported no branch counters. See the v0.1.0 scope above for the release decision.
+
+The [Android 15 recovery job](https://github.com/ahmershahdev/careplank/actions/runs/52174276821/job/161336439094) passed all twelve steps on `ef341d7`. The permission dialog pauses the activity, so the app preserves the consultation while the dialog is open. Moving into the background still cancels pending media. On the emulator, denying access left the preview hidden and the retry button available. The system credential check used a temporary PIN on the isolated emulator. Cancelling returned to the launcher and entering the PIN opened the public workspace. Earlier Windows emulator attempts stalled in Android System UI.
+
+A clean checkout of `926824f` passed all 50 server tests and 39 browser tests, the dependency audit and CycloneDX generation. Five and ten clients made 48 and 100 requests. One of ten patients booked the contested slot. Overload returned 70 HTTP 429 responses and the two-minute soak completed 192 requests. k6 passed 540 checks across 285 requests with zero HTTP failures, p95 of 118 ms and p99 of 232 ms. Docker Compose verified scanner rejection, outage quarantine, retry and attachment retrieval after restart.
+
+### Earlier companion checks
+
+The [repository checks](https://github.com/ahmershahdev/careplank/actions/runs/52168303847),
+[Android API 35 emulator](https://github.com/ahmershahdev/careplank/actions/runs/52168303812)
+and [iOS simulator](https://github.com/ahmershahdev/careplank/actions/runs/52168303845)
+passed on `3b37ded`. Both companions revalidated an active session and required
+sign-in after an administrator suspended the offline patient. The iOS run
+passed eight hosted tests and one UI test with synthetic authentication.
+Xcode measured 161 of 195 Swift lines (82.56%). LLVM provided no Swift branch
+counters. The simulator used five and then ten independent WebKit stores on one phone. The server held requests until each group arrived and each client verified the account shown after navigation.
+
+A clean clone of `ad03512` passed the local server, browser, dependency audit, SBOM, concurrency and soak checks. On that revision, CI flagged button contrast in WebKit and timed out reading the clinician's message. The follow-up waited for fonts and button transitions, then checked the message redirect and bubble text separately. Both CI jobs passed on `3b37ded`. The local results below include earlier container and scanner runs on synthetic data.
+
+| Check | Observed result |
+| --- | --- |
+| Server and identity | `npm run test:coverage` passed 50 tests with 100% measured branches. `npm run test:release` passed a clean staged installation, syntax checks, the 50 tests, npm audit and CycloneDX generation. |
+| Browser | The local media fix stops tracks when permission arrives after navigation. The first run passed 38/39 tests. Chromium returned the offline fallback during keyboard retry. After waiting for the service worker to reach the health endpoint, all 39 tests passed across Chromium, Firefox and WebKit. Coverage measured 361/361 application and 4/4 service worker branches. |
+| Scanner evidence | Gitleaks reported zero findings on the staged source. After an initial database timeout, Trivy refreshed its database and repeated the candidate image scan on December 27, 2026 UTC. It reported zero findings for Alpine and Node packages. |
+| Session recovery | Chromium checked keyboard retry, the offline accessibility tree and the sign-in destination after suspension across six roles. The active administrator returned to the overview. |
+| Android | [Maven](https://github.com/ahmershahdev/careplank/actions/runs/52174276821) verified 13 Robolectric tests and 142/142 Java branches on `ef341d7`. In the extended API 30 emulator run, the patient resumed an active session. A clinician sent a message during an outage. After reconnecting, the notification omitted the text and the conversation displayed it. During a second outage the administrator suspended the patient. The offline page hid the message and reconnecting required sign-in. |
+| iOS recovery | The simulator verified that the caregiver lost access to the record and export after revocation. It also tested a simulated camera refusal, a generic notification after connection loss, the authorized conversation and a second interruption during suspension. |
+| Container recovery | The isolated Compose drill accepted a clean file, rejected the standard scanner fixture, quarantined a file during scanner downtime, retried after recovery and retrieved the files after an application restart. |
+| Concurrent clients | Five and ten distinct clients completed 48 and 100 requests in the isolated application container. Ten patients requested one slot. One booked it and nine received HTTP 409. The overload scenario recorded 70 HTTP 429 responses and the two-minute soak completed 192 requests. |
+| k6 | The separate local workspace run passed 524 checks across 277 requests with zero HTTP failures. The p95 was 221 ms and the p99 was 768 ms. |
+
+On macOS, run `bash scripts/test-ios.sh` for the simulator suite. Run
+`bash scripts/test-ios.sh --release` for the Swift release gate. Each application
+source must appear in the LLVM report with a positive branch count and zero
+missed branches. A missing counter fails this check. The default
+simulator suite checks the privacy cover with the platform adapter and uses
+synthetic authentication for repeatable workspace tests. The release run uses
+the platform adapter throughout. Keep the Xcode
+line report and LLVM branch report with the same test result bundle.
+
+Android uses the WebView cookie store, rejects third-party cookies and disables app backups. iOS uses a nonpersistent WebKit store. The session cookie was inaccessible to page JavaScript on both platforms. These checks do not establish hardware-backed storage. The iOS challenge tests cover cancellation and success with injected responses. The Android 15 emulator exercised the system prompt. Successful biometric unlock on a physical iPhone was outside this run.
+
+### Screen-reader recovery
+
+On December 27, 2026 UTC, Orca 43.1 ran with Chromium 156 on Debian 12.15 in an isolated container using the web application from `ad03512`. The check used AT-SPI to activate each demo account, then keyboard navigation and Orca's speech log. The Firefox attempt stalled. No audio quality or mobile screen-reader assessment was made.
+
+| Account | Overview heading | After retry |
+| --- | --- | --- |
+| Patient | Hello, Alex. | Welcome back. |
+| Caregiver | Hello, Taylor. | Welcome back. |
+| Clinician | Hello, Maya. | Welcome back. |
+| Scheduler | Hello, Sam. | Welcome back. |
+| Records administrator | Hello, Jordan. | Welcome back. |
+| Administrator | Hello, Casey. | Hello, Casey. |
+
+After a connection drop and reload, Orca announced **You're offline** as a level-one heading. Tab reached **Try again** as a visited link. The test suspended the five non-administrator accounts before retrying. After reconnection, pressing Enter returned each suspended account to **Sign in** with the heading **Welcome back**. The active administrator returned to the overview. The automated keyboard test also checks that back navigation keeps the revoked workspace hidden.
+
 ## Roadmap implementation and release gates
 
 | Milestone | Local evidence and scope |
@@ -84,9 +151,7 @@ record disappears and an export returns HTTP 403. Run the test with
 
 The phone test opens all nine seeded accounts across six roles. It checks the
 390-pixel viewport, automated axe rules and keyboard opening and dismissal of
-the menu. Run npx playwright test compatibility.spec.js. A screen-reader
-user still needs to verify the announced headings, status changes and focus
-when connectivity returns.
+the menu. Run npx playwright test compatibility.spec.js. The [Orca run](#screen-reader-recovery) records the announced headings, retry link and destination after reconnecting.
 
 The Docker check exercised a clean file, scanner rejection, quarantine during
 an outage, retry and application restart. The SQLite integration test restores

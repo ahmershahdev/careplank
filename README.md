@@ -7,8 +7,8 @@ Follow a visit from booking to follow-up. A patient can choose a clinician,
 share a record with a caregiver and track the next task. Clinic staff can
 reserve a room, review consent and respond to service requests.
 
-> **Local preview** — Use synthetic data only. Careplank makes no clinical
-> decisions. The preview runs locally without external accounts or API keys.
+> **Local demo** — Use synthetic data only. Careplank makes no clinical
+> decisions. The demo runs locally without external accounts or API keys.
 
 | Public site and scheduling | Patient and clinic workspaces |
 | --- | --- |
@@ -17,10 +17,7 @@ reserve a room, review consent and respond to service requests.
 
 ## Project walkthrough
 
-[Project page](https://ahmershah.dev/projects/careplank) · [Narrated video (6:20)](https://ahmershah.dev/projects/careplank/walkthrough-720.mp4) · [Engineering article (7 min)](https://ahmershah.dev/blogs/careplank-the-last-appointment-slot) · [Case study (7 min)](https://ahmershah.dev/blogs/careplank-case-study-a-clinic-visit)
-
-The portfolio owner will publish these pages and the video separately. Until then,
-these links may return 404. See the screenshot gallery for a preview.
+[Follow a clinic visit](https://github.com/ahmershahdev/careplank/wiki/Clinic-walkthrough) from booking to follow-up. See the [architecture](docs/ARCHITECTURE.md) for the scheduling and authorization rules.
 
 ## Quick start
 
@@ -117,25 +114,25 @@ npm run test:load
 | Area | Recorded result | Scope |
 | --- | --- | --- |
 | Server | 100% branch coverage | First-party server code |
-| Browser | 351/351 and 4/4 branches | Application and service worker harness |
-| Android | 136/136 branches | Java under Robolectric |
-| iOS | 6 simulator tests passed, 124/204 lines | LLVM reported no Swift branch counters |
+| Browser | 361/361 and 4/4 branches | Local application and service worker harness |
+| Android | 142/142 branches | Java under Robolectric |
+| iOS | 10 simulator tests passed, 171/211 lines (81.04%) | LLVM reported no Swift branch counters |
 
 See the [verification report](docs/RELEASE-VERIFICATION.md) for run details,
-limitations and the remaining device tests. The [workflow matrix](docs/QUALITY.md#workflow-test-matrix)
+limitations and the v0.1.0 coverage exception. The [workflow matrix](docs/QUALITY.md#workflow-test-matrix)
 maps tests to user actions.
 
-## Open milestones
+## Milestone status
 
-All 36 browser tests passed on a clean checkout. The [device and recovery report](docs/RELEASE-VERIFICATION.md#companion-and-recovery-review) covers the Android offline exercise, the iOS simulator and the five- and ten-client container tests.
+All 39 browser tests passed in [CI for ef341d7](https://github.com/ahmershahdev/careplank/actions/runs/52174276873). The [candidate report](docs/RELEASE-VERIFICATION.md#companion-candidate-checks) distinguishes emulator and simulator results from five- and ten-client container tests.
 
-| Open issue | Remaining work |
+| Issue | Evidence and remaining work |
 | --- | --- |
-| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Verify protected session storage, revocation and offline behavior on Android and iOS. |
-| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | Test device unlock, private notifications, permission denial and recovery after network loss. |
-| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Complete screen-reader and recovery checks across the six roles. |
-| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | Measure Swift branches and finish the native tests with multiple clients. |
-| [Release validation #10](https://github.com/ahmershahdev/careplank/issues/10) | Repeat the full release checks on one clean checkout after the remaining gates pass. |
+| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Both companions required sign-in after suspension. See the [candidate report](docs/RELEASE-VERIFICATION.md#companion-candidate-checks). |
+| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | The Android 15 emulator passed enrolled PIN cancellation, unlock and camera denial. The local demo uses in-app notifications. |
+| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Orca announced the offline heading, retry link and correct destination for all six roles. Scanner and restart checks passed. |
+| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | For v0.1.0 only, the owner accepted 171/211 Swift lines (81.04%). Swift branch coverage is unverified. |
+| [Release validation #10](https://github.com/ahmershahdev/careplank/issues/10) | See the [v0.1.0](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0) release notes for the clean build, CI results, Docker demo and SBOM. |
 
 See the [wiki review](https://github.com/ahmershahdev/careplank/wiki/Roadmap) for the evidence behind each decision.
 

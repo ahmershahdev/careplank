@@ -2,9 +2,9 @@
 
 Careplank is an interactive demonstration of healthcare appointment and care coordination workflows. It uses synthetic patient information and provides no clinical decisions, medical advice or emergency services.
 
-Public pages:
-- https://careplank.ahmershah.dev/
-- https://careplank.ahmershah.dev/privacy
+Public paths on the running demo
+- /
+- /privacy
 
 ## Workspace capabilities
 
@@ -20,6 +20,8 @@ Public pages:
 The responsive server-rendered web application uses Node.js and SQLite. Synthetic accounts can be explored through a local demonstration or provisioned with password credentials and a random single-use email verification code that expires in ten minutes. Live Resend email and Google reCAPTCHA v2/v3 integration are available through environment configuration. Private pages require session authorization and are marked noindex and no-store. State mutations use CSRF verification, role and record-level checks, parameterized database queries, transactional booking constraints and request deduplication. Attachment downloads require authorization, integrity verification and a clean ClamAV result. Public static assets are fingerprinted, compressed and cacheable. The glacier interface supports system, light and dark themes and a network-first offline fallback.
 
 Careplank is designed for synthetic demonstrations. Do not submit real patient information. Local Android and iOS companion source is provided. Device runtime verification, native app distribution, real clinical integrations and production healthcare security certification remain open.
+
+The v0.1.0 local demo passed 50 server tests and 39 browser tests. Native checks used an Android emulator and an iOS simulator. Swift line coverage was 171/211 (81.04%). Swift branch coverage is unverified and has a release-specific exception. Release evidence and SBOM are at https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0.
 
 Source and implementation documentation: https://github.com/ahmershahdev/careplank
 

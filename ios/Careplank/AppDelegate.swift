@@ -31,7 +31,8 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         return view
     }()
     private let offline = UIButton(type: .system)
-    private let privacyCover = UIView()
+    private(set) var privacyCover = UIView()
+    var authenticate: (@escaping (Bool) -> Void) -> Void = WorkspaceController.authenticateDevice
     private var backgroundAt: Date?
     private var locked = false
     private var downloadTarget: URL?
@@ -47,6 +48,9 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         offline.isHidden = true
         privacyCover.backgroundColor = UIColor(red: 0.06, green: 0.16, blue: 0.29, alpha: 1)
         privacyCover.translatesAutoresizingMaskIntoConstraints = false
+        privacyCover.accessibilityViewIsModal = true
+        privacyCover.isAccessibilityElement = true
+        privacyCover.accessibilityLabel = "Workspace locked"
         privacyCover.isHidden = true
         view.addSubview(web); view.addSubview(offline); view.addSubview(privacyCover)
         NSLayoutConstraint.activate([
@@ -84,7 +88,7 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         }
         privacyCover.isHidden = false
     }
-    @objc private func active() {
+    @objc func active() {
         guard !locked, let pausedAt = backgroundAt else { return }
         backgroundAt = nil
         if Date().timeIntervalSince(pausedAt) > 60 {
@@ -93,31 +97,41 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
             resumeWorkspace()
         }
     }
-    private func unlock(completion: @escaping () -> Void) {
-        let context = LAContext()
+    static func authenticateDevice(_ reply: @escaping (Bool) -> Void) {
         #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
-        let enrolled = false
-        #else
-        var error: NSError?
-        let enrolled = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+        if !ProcessInfo.processInfo.arguments.contains("-test-platform-lock") {
+            reply(true)
+            return
+        }
         #endif
-        guard enrolled else { privacyCover.isHidden = true; completion(); return }
-        locked = true; privacyCover.isHidden = false
-        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open your Careplank workspace") { [weak self] success, _ in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if success {
-                    self.locked = false
-                    self.backgroundAt = nil
-                    completion()
-                    self.privacyCover.isHidden = true
-                }
-                else {
-                    let alert = UIAlertController(title: "Workspace locked", message: "Authenticate with your device to continue.", preferredStyle: .alert)
-                    alert.addAction(UIAlertAction(title: "Unlock", style: .default) { _ in self.unlock(completion: completion) })
-                    self.present(alert, animated: true)
-                }
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            reply((error as? LAError)?.code == .passcodeNotSet)
+            return
+        }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open your Careplank workspace") { success, _ in
+            DispatchQueue.main.async { reply(success) }
+        }
+    }
+
+    private func unlock(completion: @escaping () -> Void) {
+        locked = true
+        privacyCover.isHidden = false
+        authenticate { [weak self] success in
+            guard let self else { return }
+            guard success else {
+                let alert = UIAlertController(title: "Workspace locked", message: "Authenticate with your device to continue.", preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "Unlock", style: .default) { [weak self] _ in
+                    self?.unlock(completion: completion)
+                })
+                self.present(alert, animated: true)
+                return
             }
+            self.locked = false
+            self.backgroundAt = nil
+            completion()
+            self.privacyCover.isHidden = true
         }
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

@@ -84,9 +84,12 @@ public class MainActivityTest {
         navigation.onReceivedError(web, request(HOME, true, false), null);
         navigation.onPageFinished(web, HOME);
         assertEquals(View.VISIBLE, offline.getVisibility());
+        assertEquals(View.INVISIBLE, web.getVisibility());
         offline.getChildAt(1).performClick();
+        assertEquals(View.INVISIBLE, web.getVisibility());
         navigation.onPageStarted(web, HOME, null);
         navigation.onPageFinished(web, HOME);
+        assertEquals(View.VISIBLE, web.getVisibility());
         assertEquals(View.GONE, offline.getVisibility());
     }
 
@@ -118,6 +121,21 @@ public class MainActivityTest {
         assertNull(first.result);
         activity.onRequestPermissionsResult(2, new String[0], new int[0]);
         assertEquals(Boolean.FALSE, first.result);
+    }
+
+    @Test public void denyingTheCameraKeepsTheConsultationVisible() {
+        String room = HOME + "app/consultation/visit-1";
+        web.loadUrl(room);
+        navigation.onPageFinished(web, room);
+        Media request = new Media(HOME, PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+        chrome.onPermissionRequest(request);
+        controller.pause();
+        activity.onRequestPermissionsResult(2, new String[]{Manifest.permission.CAMERA},
+                new int[]{android.content.pm.PackageManager.PERMISSION_DENIED});
+        controller.resume();
+        assertEquals(Boolean.FALSE, request.result);
+        assertEquals(room, web.getUrl());
+        assertEquals(View.VISIBLE, web.getVisibility());
     }
 
     @Test public void cancelledPermissionDoesNotReceiveALaterGrant() {

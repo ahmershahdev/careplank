@@ -7,8 +7,9 @@ sdkmanager 'platforms;android-35' 'build-tools;35.0.0' emulator "$image"
 work="$(mktemp -d)"
 export ANDROID_AVD_HOME="$work/avd" ANDROID_SERIAL=emulator-5560
 mkdir -p "$ANDROID_AVD_HOME" "$work"/{classes,dex,generated}
-echo no | avdmanager create avd -n recovery -k "$image" -d pixel_5
-emulator -avd recovery -port 5560 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim >"$work/emulator.log" 2>&1 &
+avd="recovery-$(openssl rand -hex 8)"
+echo no | avdmanager create avd -n "$avd" -k "$image" -d pixel_5
+emulator -avd "$avd" -port 5560 -no-window -no-audio -no-snapshot -camera-back emulated -gpu swiftshader_indirect -no-boot-anim >"$work/emulator.log" 2>&1 &
 device=$!
 trap 'kill "$device" 2>/dev/null || true' EXIT
 
@@ -34,6 +35,8 @@ timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | gr
   tail -40 "$work/emulator.log"
   exit 1
 }
+kill -0 "$device"
+[[ "$(adb emu avd name | tr -d '\r' | head -1)" == "$avd" ]]
 adb shell wm dismiss-keyguard
 adb shell wm size 720x1440
 adb shell wm density 320
@@ -41,4 +44,4 @@ for setting in window_animation_scale transition_animation_scale animator_durati
   adb shell settings put global "$setting" 0
 done
 adb install "$work/test.apk"
-node android/recovery.js
+CAREPLANK_TEST_AVD="$avd" node android/recovery.js

@@ -2,8 +2,11 @@
 
 > Careplank is a synthetic-data healthcare coordination demonstration. It provides role-scoped appointment scheduling, care communication, record management, care plans, caregiver sharing and clinic operations through a responsive web workspace.
 
-- [Careplank](https://careplank.ahmershah.dev/): Public product overview.
-- [Privacy and data](https://careplank.ahmershah.dev/privacy): Data handling and demonstration scope.
-- [Full product description](https://careplank.ahmershah.dev/llms-full.txt): Implemented features and boundaries.
+The following paths use the running demo's origin.
+
+- [Careplank](/): Public product overview.
+- [Privacy and data](/privacy): Data handling and demonstration scope.
+- [Full product description](/llms-full.txt): Implemented features and boundaries.
+- [v0.1.0](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0): Local Docker demo, test results, Swift coverage exception and SBOM.
 - [Source repository](https://github.com/ahmershahdev/careplank): Setup, architecture and verification.
 - [Ahmer Shah](https://ahmershah.dev/): Creator and maintainer. Support contact: support@ahmershah.dev.

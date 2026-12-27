@@ -30,7 +30,7 @@ $mapping = [ordered]@{
 }
 foreach ($source in $mapping.Keys) {
     $content = [IO.File]::ReadAllText((Join-Path $repoRoot $source))
-    $content = $content.Replace('](RELEASE-VERIFICATION.md)', "](https://github.com/$repoName/wiki/Release-verification)")
+    $content = $content -creplace '\]\(RELEASE-VERIFICATION\.md(?=[#)])', "](https://github.com/$repoName/wiki/Release-verification"
     $content = $content.Replace('](evidence/', "](https://github.com/$repoName/blob/main/docs/evidence/")
     [IO.File]::WriteAllText((Join-Path $wikiClone $mapping[$source]), $content, [Text.UTF8Encoding]::new($false))
 }

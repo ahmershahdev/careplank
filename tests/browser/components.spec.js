@@ -495,4 +495,32 @@ test("waiting room handles stale replies, permission errors and lost peers", asy
     return pollRoom();
   });
   await expect(connect).toBeEnabled();
+  for (const selector of ["#camera-toggle", "#connect-call"]) {
+    await page.evaluate(() => {
+      window.stopped = false;
+      window.grant = null;
+      navigator.mediaDevices.getUserMedia = () =>
+        new Promise((resolve) => {
+          window.grant = () => resolve({
+            getTracks: () => [{ stop: () => (window.stopped = true) }],
+          });
+        });
+    });
+    await page.locator(selector).click();
+    await page.waitForFunction(() => !!window.grant);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("pagehide"));
+      window.grant();
+    });
+    await page.waitForFunction(() => window.stopped);
+    await expect(page.locator("#local-video")).toBeHidden();
+    await expect(connect).toBeEnabled();
+  }
+  await page.evaluate(() => {
+    window.defer = true;
+    document.querySelector("#connect-call").click();
+    window.dispatchEvent(new Event("pagehide"));
+    window.release();
+  });
+  await expect(status).toContainText("consultation has ended");
 });

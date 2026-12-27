@@ -1,6 +1,17 @@
 import XCTest
 
 final class WorkspaceUITests: XCTestCase {
+    func testPlatformChallengeCoversWorkspaceBeforeConfirmation() {
+        let app = XCUIApplication()
+        app.launchArguments.append("-test-platform-lock")
+        app.launch()
+        defer { app.terminate() }
+        let cover = app.otherElements["Workspace locked"].firstMatch
+        XCTAssertTrue(cover.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.links.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Sign in")).firstMatch.exists)
+        XCTAssertFalse(app.links["Notifications"].exists)
+    }
+
     func testNativeWorkspaceSurvivesShortResume() {
         continueAfterFailure = false
         let app = XCUIApplication()
