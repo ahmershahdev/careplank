@@ -123,6 +123,21 @@ public class MainActivityTest {
         assertEquals(Boolean.FALSE, first.result);
     }
 
+    @Test public void denyingTheCameraKeepsTheConsultationVisible() {
+        String room = HOME + "app/consultation/visit-1";
+        web.loadUrl(room);
+        navigation.onPageFinished(web, room);
+        Media request = new Media(HOME, PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+        chrome.onPermissionRequest(request);
+        controller.pause();
+        activity.onRequestPermissionsResult(2, new String[]{Manifest.permission.CAMERA},
+                new int[]{android.content.pm.PackageManager.PERMISSION_DENIED});
+        controller.resume();
+        assertEquals(Boolean.FALSE, request.result);
+        assertEquals(room, web.getUrl());
+        assertEquals(View.VISIBLE, web.getVisibility());
+    }
+
     @Test public void cancelledPermissionDoesNotReceiveALaterGrant() {
         String camera = PermissionRequest.RESOURCE_VIDEO_CAPTURE;
         String audio = PermissionRequest.RESOURCE_AUDIO_CAPTURE;

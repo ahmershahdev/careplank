@@ -36,6 +36,7 @@ async function verifyDeviceChallenge(avd) {
   assert.equal((await adb("emu", "avd", "name")).stdout.split(/\r?\n/)[0].trim(), avd);
   const pin = String(randomInt(100000, 1000000));
   await adb("shell", "am", "force-stop", activity.split("/")[0]);
+  await adb("shell", "input", "keyevent", "KEYCODE_HOME");
   try {
     const result = await adb("shell", "locksettings", "set-pin", pin);
     assert.ok(/pin set/i.test(result.stdout));
@@ -123,11 +124,11 @@ try {
     if (["signed-in", "revalidated", "offline", "received", "revoked-offline"].includes(phase)) await resume(phase);
   }
   assert.equal((await completed)[0], 0);
+  if (process.env.CAREPLANK_TEST_AVD) await verifyDeviceChallenge(process.env.CAREPLANK_TEST_AVD);
   assert.deepEqual(phases, [
     "home", "demo", "signed-in", "revalidated", "offline", "restored",
     "camera-request", "camera-denied", "private-preview", "received", "revoked-offline", "signed-out",
   ]);
-  if (process.env.CAREPLANK_TEST_AVD) await verifyDeviceChallenge(process.env.CAREPLANK_TEST_AVD);
 } finally {
   server.close();
   server.closeAllConnections();

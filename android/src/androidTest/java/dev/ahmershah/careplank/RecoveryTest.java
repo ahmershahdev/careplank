@@ -58,24 +58,34 @@ public final class RecoveryTest extends Instrumentation {
         throw new AssertionError("Timed out waiting for " + phase);
     }
 
+    private boolean clickDeny(AccessibilityNodeInfo node) {
+        String id = node.getViewIdResourceName();
+        if (id != null && id.endsWith(":id/permission_deny_button")) {
+            return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null && clickDeny(child)) return true;
+        }
+        return false;
+    }
+
     private void denyCamera() {
         UiAutomation automation = getUiAutomation();
         AccessibilityServiceInfo info = automation.getServiceInfo();
         info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         automation.setServiceInfo(info);
         long deadline = SystemClock.elapsedRealtime() + 20000;
+        String owner = "none";
         while (SystemClock.elapsedRealtime() < deadline) {
             AccessibilityNodeInfo root = automation.getRootInActiveWindow();
-            if (root != null && root.getPackageName() != null
-                    && root.getPackageName().toString().endsWith(".permissioncontroller")) {
-                for (AccessibilityNodeInfo button : root.findAccessibilityNodeInfosByViewId(
-                        root.getPackageName() + ":id/permission_deny_button")) {
-                    if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
-                }
+            if (root != null && root.getPackageName() != null) {
+                owner = root.getPackageName().toString();
+                if (owner.endsWith(".permissioncontroller") && clickDeny(root)) return;
             }
             SystemClock.sleep(250);
         }
-        throw new AssertionError("Camera permission dialog did not appear");
+        throw new AssertionError("Camera permission dialog did not appear, active package " + owner);
     }
 
     @Override public void onStart() {
@@ -116,6 +126,10 @@ public final class RecoveryTest extends Instrumentation {
             awaitPage("location.pathname === '/login' && document.querySelector('#account-password')",
                     "", "signed-out");
             finish(Activity.RESULT_OK, new Bundle());
+        } catch (AssertionError error) {
+            Bundle report = new Bundle();
+            report.putString("failure", error.getMessage());
+            finish(Activity.RESULT_CANCELED, report);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             finish(Activity.RESULT_CANCELED, new Bundle());
