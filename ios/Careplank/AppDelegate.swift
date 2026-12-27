@@ -98,9 +98,6 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         }
     }
     static func authenticateDevice(_ reply: @escaping (Bool) -> Void) {
-        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
-        reply(true)
-        #else
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
@@ -110,7 +107,6 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open your Careplank workspace") { success, _ in
             DispatchQueue.main.async { reply(success) }
         }
-        #endif
     }
 
     private func unlock(completion: @escaping () -> Void) {

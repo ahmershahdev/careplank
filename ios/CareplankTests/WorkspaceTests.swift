@@ -32,8 +32,9 @@ final class WorkspaceTests: XCTestCase {
     private let origin = URL(string: "http://127.0.0.1:4310/")!
 
     @MainActor
-    private func wait(_ web: WKWebView, _ expression: String) async throws {
-        for _ in 0..<100 {
+    private func wait(_ web: WKWebView, _ expression: String, timeout: TimeInterval = 20) async throws {
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        while ProcessInfo.processInfo.systemUptime < deadline {
             if !web.isLoading, let ready = try? await web.evaluateJavaScript("Boolean(\(expression))") as? Bool, ready {
                 return
             }
@@ -48,7 +49,8 @@ final class WorkspaceTests: XCTestCase {
     private func signIn(_ controller: WorkspaceController, _ id: String) async throws {
         controller.loadViewIfNeeded()
         let web = controller.web
-        try await wait(web, "document.querySelector('a[href=\"/login\"]')")
+        // Each isolated store starts a fresh WebKit process on the simulator.
+        try await wait(web, "document.querySelector('a[href=\"/login\"]')", timeout: 60)
         web.load(URLRequest(url: origin.appendingPathComponent("demo")))
         let selector = "document.querySelector('input[name=id][value=\(id)]')"
         try await wait(web, selector)

@@ -32,7 +32,8 @@ A clean clone of `ad03512` passed the local server, browser, dependency audit, S
 On macOS, run `bash scripts/test-ios.sh` for the simulator suite. Run
 `bash scripts/test-ios.sh --release` for the Swift release gate. Each application
 source must appear in the LLVM report with a positive branch count and zero
-missed branches. A missing counter leaves the release blocked. The release run uses the platform authentication adapter. The default simulator run uses a synthetic response. Keep the Xcode
+missed branches. A missing counter leaves the release blocked. Both runs use
+the platform authentication adapter. The default run enables additional navigation diagnostics. Keep the Xcode
 line report and LLVM branch report with the same test result bundle.
 
 Android uses the WebView cookie store, rejects third-party cookies and disables app backups. iOS uses a nonpersistent WebKit store. The session cookie was inaccessible to page JavaScript on both platforms. These checks do not establish hardware-backed storage. The iOS challenge tests cover cancellation and success with injected responses. Enrolled-device authentication and native media prompts still need separate evidence.

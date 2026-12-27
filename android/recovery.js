@@ -3,6 +3,7 @@ import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
+import { randomInt } from "node:crypto";
 import { join, isAbsolute } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { request } from "@playwright/test";
@@ -17,6 +18,48 @@ const adbPath = join(sdk, "platform-tools", "adb");
 const run = promisify(execFile);
 const adb = (...args) => run(adbPath, args, { encoding: "utf8", timeout: 20000 });
 const foreground = () => adb("shell", "am", "start", "-W", "-n", activity);
+
+async function waitForScreen(pattern, label) {
+  const deadline = Date.now() + 45000;
+  while (Date.now() < deadline) {
+    const { stdout } = await adb("exec-out", "uiautomator", "dump", "/dev/tty");
+    if (pattern.test(stdout)) return;
+    await delay(500);
+  }
+  throw new Error("Timed out waiting for " + label);
+}
+
+async function verifyDeviceChallenge(avd) {
+  // Only the temporary emulator created by test-android.sh can enroll a credential.
+  assert.match(avd, /^recovery-[0-9a-f]{16}$/);
+  assert.equal(process.env.ANDROID_SERIAL, "emulator-5560");
+  assert.equal((await adb("emu", "avd", "name")).stdout.split(/\r?\n/)[0].trim(), avd);
+  const pin = String(randomInt(100000, 1000000));
+  await adb("shell", "am", "force-stop", activity.split("/")[0]);
+  try {
+    const result = await adb("shell", "locksettings", "set-pin", pin);
+    assert.ok(/pin set/i.test(result.stdout));
+  } catch {
+    throw new Error("Failed to enroll the temporary emulator credential");
+  }
+  const challenge = async () => {
+    await adb("shell", "am", "start", "-n", activity);
+    await waitForScreen(/Unlock Careplank/, "the device credential prompt");
+  };
+  await challenge();
+  await adb("shell", "input", "keyevent", "KEYCODE_BACK");
+  await waitForScreen(/package="[^"]*launcher[^"]*"/i, "launcher after cancellation");
+  console.log("Cancelled device authentication returned to the launcher.");
+  await challenge();
+  try {
+    await adb("shell", "input", "text", pin);
+  } catch {
+    throw new Error("Could not enter the temporary emulator credential");
+  }
+  await adb("shell", "input", "keyevent", "KEYCODE_ENTER");
+  await waitForScreen(/Care that comes together|Sign in/, "the public workspace after unlock");
+  console.log("Enrolled device authentication opened the public workspace.");
+}
 
 async function actAs(id, operation) {
   const client = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin } });
@@ -82,8 +125,9 @@ try {
   assert.equal((await completed)[0], 0);
   assert.deepEqual(phases, [
     "home", "demo", "signed-in", "revalidated", "offline", "restored",
-    "private-preview", "received", "revoked-offline", "signed-out",
+    "camera-request", "camera-denied", "private-preview", "received", "revoked-offline", "signed-out",
   ]);
+  if (process.env.CAREPLANK_TEST_AVD) await verifyDeviceChallenge(process.env.CAREPLANK_TEST_AVD);
 } finally {
   server.close();
   server.closeAllConnections();
