@@ -74,6 +74,16 @@ public final class RecoveryTest extends Instrumentation {
                     "", "revalidated");
             awaitPage("document.title === 'Offline | Careplank' && !document.body.innerText.includes('Alex')",
                     "", "offline");
+            awaitPage("location.pathname === '/app/overview' && document.body.innerText.includes('Hello, Alex')",
+                    "location.href = '/app/notifications'", "restored");
+            awaitPage("location.pathname === '/app/notifications' "
+                    + "&& document.body.innerText.includes('You have a new care message.') "
+                    + "&& !document.body.innerText.includes('Synthetic reconnect message')",
+                    "location.href = '/app/messages?with=clinician'", "private-preview");
+            awaitPage("document.querySelector('.message-stream')?.innerText.includes('Synthetic reconnect message')",
+                    "", "received");
+            awaitPage("document.title === 'Offline | Careplank' "
+                    + "&& !document.body.innerText.includes('Synthetic reconnect message')", "", "revoked-offline");
             awaitPage("location.pathname === '/login' && document.querySelector('#account-password')",
                     "", "signed-out");
             finish(Activity.RESULT_OK, new Bundle());

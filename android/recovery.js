@@ -18,23 +18,23 @@ const run = promisify(execFile);
 const adb = (...args) => run(adbPath, args, { encoding: "utf8", timeout: 20000 });
 const foreground = () => adb("shell", "am", "start", "-W", "-n", activity);
 
-async function suspendPatient() {
-  const admin = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin } });
+async function actAs(id, operation) {
+  const client = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin } });
   try {
     for (const [path, action, fields] of [
-      ["/demo", "login", { id: "admin" }],
-      ["/app/operations", "suspend-account", { id: "patient", days: "1", reason: "Synthetic recovery test" }],
+      ["/demo", "login", { id }],
+      operation,
     ]) {
-      const page = await admin.get(path);
+      const page = await client.get(path);
       const csrf = (await page.text()).match(/name="csrf" value="([^"]+)"/)[1];
-      const result = await admin.post("/action/" + action, {
+      const result = await client.post("/action/" + action, {
         form: { csrf, request_id: crypto.randomUUID(), ...fields },
         maxRedirects: 0,
       });
       assert.equal(result.status(), 303);
     }
   } finally {
-    await admin.dispose();
+    await client.dispose();
   }
 }
 
@@ -43,16 +43,23 @@ const sessions = () => store.get("SELECT count(*) AS n FROM sessions WHERE user_
 async function resume(phase) {
   await adb("shell", "input", "keyevent", "KEYCODE_HOME");
   await delay(2000);
-  if (phase === "offline") {
+  if (phase === "offline" || phase === "revoked-offline") {
     await adb("reverse", port, port);
-  } else if (phase === "revalidated") {
+  } else if (phase === "revalidated" || phase === "received") {
     assert.equal(sessions(), 1);
     await adb("reverse", "--remove", port);
     server.closeAllConnections();
-    await suspendPatient();
-    assert.equal(sessions(), 0);
+    if (phase === "revalidated") {
+      await actAs("clinician", ["/app/messages?with=patient", "message", {
+        id: "patient", body: "Synthetic reconnect message",
+      }]);
+    } else {
+      await actAs("admin", ["/app/operations", "suspend-account", {
+        id: "patient", days: "1", reason: "Synthetic recovery test",
+      }]);
+    }
   }
-  assert.equal(sessions(), phase === "signed-in" ? 1 : 0);
+  assert.equal(sessions(), ["received", "revoked-offline"].includes(phase) ? 0 : 1);
   await foreground();
 }
 
@@ -70,10 +77,13 @@ try {
     const phase = line.match(/^INSTRUMENTATION_STATUS: phase=(.+)$/)?.[1];
     if (!phase) continue;
     phases.push(phase);
-    if (["signed-in", "revalidated", "offline"].includes(phase)) await resume(phase);
+    if (["signed-in", "revalidated", "offline", "received", "revoked-offline"].includes(phase)) await resume(phase);
   }
   assert.equal((await completed)[0], 0);
-  assert.deepEqual(phases, ["home", "demo", "signed-in", "revalidated", "offline", "signed-out"]);
+  assert.deepEqual(phases, [
+    "home", "demo", "signed-in", "revalidated", "offline", "restored",
+    "private-preview", "received", "revoked-offline", "signed-out",
+  ]);
 } finally {
   server.close();
   server.closeAllConnections();

@@ -6,15 +6,25 @@ This report records Careplank's local synthetic-data implementation and the actu
 
 ## Companion candidate checks
 
-These local results cover the working tree on `feature/companion-verification`. The tagged preview and earlier CI results below describe earlier revisions.
+The [repository checks](https://github.com/ahmershahdev/careplank/actions/runs/52163521439),
+[Android API 35 emulator](https://github.com/ahmershahdev/careplank/actions/runs/52163521499)
+and [iOS simulator](https://github.com/ahmershahdev/careplank/actions/runs/52163521307)
+passed on `ad5fc6a`. Both companions revalidated an active session and required
+sign-in after an administrator suspended the offline patient. The iOS run
+passed seven hosted tests and one UI test with synthetic authentication.
+Xcode measured 161 of 195 Swift lines (82.56%). LLVM provided no Swift branch
+counters. These results precede the extended messaging and permission tests.
+
+The following local checks used the companion candidate and synthetic data.
 
 | Check | Observed result |
 | --- | --- |
 | Server and identity | `npm run test:coverage` passed 50 tests with 100% measured branches. `npm run test:release` passed a clean staged installation, syntax checks, the 50 tests, npm audit and CycloneDX generation. |
-| Browser | All 39 Playwright tests passed in the final local run. Browser coverage measured 355/355 branches. Three compatibility journeys exceeded their time budgets during the first run. Splitting the public and authenticated workflows preserved the assertions. All 12 compatibility cases passed across Chromium, Firefox and WebKit. |
-| Scanner evidence | Gitleaks reported zero findings on the staged source. The Trivy database refresh timed out. An offline scan of the freshly built review image with the cached database reported zero Alpine and Node package findings. Repeat with a current database before release. |
+| Browser | The local media fix stops tracks when permission arrives after navigation. The first run passed 38/39 tests. Chromium returned the offline fallback during keyboard retry. After waiting for the service worker to reach the health endpoint, all 39 tests passed across Chromium, Firefox and WebKit. Coverage measured 361/361 application and 4/4 service worker branches. |
+| Scanner evidence | Gitleaks reported zero findings on the staged source. After an initial database timeout, Trivy refreshed its database and repeated the candidate image scan on December 27, 2026 UTC. It reported zero findings for Alpine and Node packages. |
 | Session recovery | Chromium checked keyboard retry, the offline accessibility tree and the sign-in destination after suspension across six roles. The active administrator returned to the overview. |
-| Android | Maven verified 12 Robolectric tests and 136/136 Java branches. The API 30 emulator resumed an active session, reloaded the overview, went offline during account suspension and returned to sign-in on reconnect. |
+| Android | Maven verified 12 Robolectric tests and 136/136 Java branches. In the extended API 30 emulator run, the patient resumed an active session. A clinician sent a message during an outage. After reconnecting, the notification omitted the text and the conversation displayed it. During a second outage the administrator suspended the patient. The offline page hid the message and reconnecting required sign-in. |
+| iOS test harness | Five and then ten independent HTTP clients reached the notification barrier and retained their identities. Desktop WebKit verified consent withdrawal, denied export, simulated camera denial and message privacy. These checks exercise the fixtures. The extended native tests still require a simulator run. |
 | Container recovery | The isolated Compose drill accepted a clean file, rejected the standard scanner fixture, quarantined a file during scanner downtime, retried after recovery and retrieved the files after an application restart. |
 | Concurrent clients | Five and ten distinct clients completed 48 and 100 requests in the isolated application container. Ten patients requested one slot. One booked it and nine received HTTP 409. The overload scenario recorded 70 HTTP 429 responses and the two-minute soak completed 192 requests. |
 | k6 | The separate local workspace run passed 524 checks across 277 requests with zero HTTP failures. The p95 was 221 ms and the p99 was 768 ms. |

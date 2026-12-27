@@ -42,12 +42,13 @@ Run `npm test` for Node tests and `npm run test:e2e` for browser tests. The path
 | #5 Clinician, records staff and caregiver | Revision history survives edits. Revoking consent removes access to shared records. | domain.test.js, integration.test.js |
 | #6 Scheduler and administrator | Clinic requests, access decisions, room allocation and scoped audit history | domain.test.js, integration.test.js |
 | #7 Mobile browser | Navigation, small screens, offline fallback, camera denial and reconnect | browser/workspace.spec.js, browser/resilience.spec.js |
-| #2, #7 iOS patient and administrator | Drop a WebKit connection and suspend the patient from an independent session. Verify that resume requires sign-in. | ios/CareplankTests/WorkspaceTests.swift, tests/ios-server.js |
-| #2, #7 Android patient and administrator | Resume online with an active session, verify a new document and an HTTP-only session, then suspend the user offline and reconnect to sign-in. | scripts/test-android.sh, android/recovery.js |
+| #2, #7 iOS patient, caregiver, clinician and administrator | Revoke record access and check export denial. Simulate denied camera permission and a lost connection. Check the generic notification, authorized message and sign-in after suspension. | ios/CareplankTests/WorkspaceTests.swift, tests/ios-server.js |
+| #2, #7 Android patient, clinician and administrator | Check session revalidation and HTTP-only cookies. Send a message while disconnected, check the generic notification and message after recovery, then suspend the offline patient and reconnect to sign-in. | scripts/test-android.sh, android/recovery.js |
 | #2, #8 All six roles | Check the page heading, offline message and keyboard retry. The administrator returns to the overview. The five suspended roles reach sign-in and lose access to workspace navigation. | browser/session-recovery.spec.js |
 | #8 Public and signed-in visitors | Check keyboard focus, reduced motion, automated accessibility, caching and error pages | browser/compatibility.spec.js, integration.test.js |
 | #8 Operator | Create a new snapshot, refuse replacement and reopen the database | backup.test.js, integration.test.js |
 | #9 Multiple clients | Exercise five and ten clients, one contested slot, overload and recovery | npm run test:load |
+| #9 Concurrent iOS sessions | Load notifications in five and then ten independent WebKit stores on one simulator. The test server holds each batch until all requests arrive. Each workspace must retain its own identity. | ios/CareplankTests/WorkspaceTests.swift, tests/ios-server.js |
 | #9 iOS release | Require measured 100% branches in each application source. An empty LLVM branch report fails the release check. | bash scripts/test-ios.sh --release |
 | #10 Maintainer | Install a staged copy, check syntax, run Node tests, audit dependencies and generate the SBOM | npm run test:release |
 
