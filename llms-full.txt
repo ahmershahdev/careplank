@@ -2,9 +2,9 @@
 
 Careplank is an interactive demonstration of healthcare appointment and care coordination workflows. It uses synthetic patient information and provides no clinical decisions, medical advice or emergency services.
 
-Public pages:
-- https://careplank.ahmershah.dev/
-- https://careplank.ahmershah.dev/privacy
+Public paths on the running demo
+- /
+- /privacy
 
 ## Workspace capabilities
 
