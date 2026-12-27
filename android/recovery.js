@@ -21,12 +21,14 @@ const foreground = () => adb("shell", "am", "start", "-W", "-n", activity);
 
 async function waitForScreen(pattern, label) {
   const deadline = Date.now() + 45000;
+  let owner;
   while (Date.now() < deadline) {
     const { stdout } = await adb("exec-out", "uiautomator", "dump", "/dev/tty");
+    owner = stdout.match(/package="([\w.]+)"/)?.[1] ?? owner;
     if (pattern.test(stdout)) return;
     await delay(500);
   }
-  throw new Error("Timed out waiting for " + label);
+  throw new Error(`Timed out waiting for ${label}, active package: ${owner}`);
 }
 
 async function verifyDeviceChallenge(avd) {
@@ -48,10 +50,17 @@ async function verifyDeviceChallenge(avd) {
     await waitForScreen(/Unlock Careplank/, "the device credential prompt");
   };
   await challenge();
+  // The first Back can dismiss just the system keyboard on a PIN prompt.
   await adb("shell", "input", "keyevent", "KEYCODE_BACK");
+  await delay(1200);
+  const screen = await adb("exec-out", "uiautomator", "dump", "/dev/tty");
+  if (screen.stdout.includes("Unlock Careplank")) {
+    await adb("shell", "input", "keyevent", "KEYCODE_BACK");
+  }
   await waitForScreen(/package="[^"]*launcher[^"]*"/i, "launcher after cancellation");
   console.log("Cancelled device authentication returned to the launcher.");
   await challenge();
+  await delay(1000);
   try {
     await adb("shell", "input", "text", pin);
   } catch {

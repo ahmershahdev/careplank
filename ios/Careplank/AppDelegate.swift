@@ -98,6 +98,12 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
         }
     }
     static func authenticateDevice(_ reply: @escaping (Bool) -> Void) {
+        #if CAREPLANK_SYNTHETIC_TESTS && targetEnvironment(simulator)
+        if !ProcessInfo.processInfo.arguments.contains("-test-platform-lock") {
+            reply(true)
+            return
+        }
+        #endif
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
