@@ -119,7 +119,7 @@ npm run test:load
 | Server | 100% branch coverage | First-party server code |
 | Browser | 361/361 and 4/4 branches | Local application and service worker harness |
 | Android | 136/136 branches | Java under Robolectric |
-| iOS | 8 simulator tests passed, 161/195 lines | LLVM reported no Swift branch counters |
+| iOS | 9 simulator tests passed, 161/195 lines | LLVM reported no Swift branch counters |
 
 See the [verification report](docs/RELEASE-VERIFICATION.md) for run details,
 limitations and the remaining device tests. The [workflow matrix](docs/QUALITY.md#workflow-test-matrix)
@@ -127,14 +127,14 @@ maps tests to user actions.
 
 ## Open milestones
 
-All 39 browser tests passed in [CI for ad5fc6a](https://github.com/ahmershahdev/careplank/actions/runs/52163521439). The [candidate report](docs/RELEASE-VERIFICATION.md#companion-candidate-checks) distinguishes emulator and simulator results from five- and ten-client container tests.
+All 39 browser tests passed in [CI for 3b37ded](https://github.com/ahmershahdev/careplank/actions/runs/52168303847). The [candidate report](docs/RELEASE-VERIFICATION.md#companion-candidate-checks) distinguishes emulator and simulator results from five- and ten-client container tests.
 
 | Open issue | Remaining work |
 | --- | --- |
-| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Verify protected session storage, revocation and offline behavior on Android and iOS. |
-| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | Test device unlock, private notifications, permission denial and recovery after network loss. |
-| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Complete screen-reader and recovery checks across the six roles. |
-| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | Measure Swift branches and finish the native tests with multiple clients. |
+| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Review the companion session and revocation evidence in the [candidate report](docs/RELEASE-VERIFICATION.md#companion-candidate-checks). |
+| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | Verify enrolled-device unlock and native permission prompts. The local demo uses in-app notifications. |
+| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Review the six-role Orca results and scanner recovery evidence. |
+| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | Measure Swift branches per module and complete outstanding device coverage. |
 | [Release validation #10](https://github.com/ahmershahdev/careplank/issues/10) | Repeat the full release checks on one clean checkout after the remaining gates pass. |
 
 See the [wiki review](https://github.com/ahmershahdev/careplank/wiki/Roadmap) for the evidence behind each decision.

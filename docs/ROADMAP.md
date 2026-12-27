@@ -4,10 +4,10 @@
 
 | Open issue | Remaining work |
 | --- | --- |
-| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Verify protected session storage, revocation and offline behavior on Android and iOS. |
-| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | Test device unlock, private notifications, permission denial and recovery after network loss. |
-| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Complete screen-reader and recovery checks across the six roles. |
-| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | Measure Swift branches and finish the native tests with multiple clients. |
+| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Review the companion session and revocation evidence in the [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks). |
+| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | Verify enrolled-device unlock and native permission prompts. The local demo uses in-app notifications. |
+| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Review the six-role Orca results and scanner recovery evidence. |
+| [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | Measure Swift branches per module and complete outstanding device coverage. |
 | [Release validation #10](https://github.com/ahmershahdev/careplank/issues/10) | Repeat the full release checks on one clean checkout after the remaining gates pass. |
 
 ## Verified work in the local preview
@@ -36,10 +36,10 @@ lists the coverage limits, role checks and container measurements.
 
 ## How to verify the remaining work
 
-- **Identity (#2).** Sign in on each companion with a synthetic account. Suspend it from a clinic administrator session while the app is offline. Check what appears on resume, then reconnect and verify the revoked session loses access. Record how each platform protects stored session data. The local demo uses a simulated mailbox and CAPTCHA.
-- **Mobile (#7).** Repeat the device lock flow with a credential enrolled. Check the notification preview on a locked screen. Deny the camera, interrupt a consultation and revoke sharing from a second session. Record the result after reconnecting on each platform.
-- **Interface and recovery (#8).** Run keyboard and screen-reader journeys across all roles. Document focus and error recovery after losing connectivity. Repeat the restore drill and verify that operators can detect scanner outages and confirm recovery.
-- **Test coverage (#9).** [Xcode on ad5fc6a](https://github.com/ahmershahdev/careplank/actions/runs/52163521307) measured 161 of 195 Swift lines. LLVM emitted no Swift branch counters. Collect branch counts per Swift module, cover missed paths and rerun the native and concurrent workflows. The [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks) records the server, browser and Java results.
+- **Identity (#2).** Review the [session evidence](RELEASE-VERIFICATION.md#companion-candidate-checks) from Android and iOS. The local demo uses a simulated mailbox and CAPTCHA.
+- **Mobile (#7).** Repeat the device lock flow with a credential enrolled. Verify that private content stays covered. The local demo delivers notifications inside the workspace. Deny the camera, interrupt a consultation and revoke sharing from a second session. Record the result after reconnecting on each platform.
+- **Interface and recovery (#8).** Review the [Orca results](RELEASE-VERIFICATION.md#screen-reader-recovery) alongside the scanner interruption and restore checks.
+- **Test coverage (#9).** [Xcode on 3b37ded](https://github.com/ahmershahdev/careplank/actions/runs/52168303845) measured 161 of 195 Swift lines. LLVM emitted no Swift branch counters. Collect branch counts per Swift module, cover missed paths and rerun the native and concurrent workflows. The [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks) records the server, browser and Java results.
 - **Final release (#10).** Start from a clean clone of the candidate commit. Record the seed, build, native tests, coverage, five- and ten-client workloads, restore drill and SBOM together. Check documentation links and image downloads against the same tag.
 
 The checklists below describe the original scope. See the [verification report](RELEASE-VERIFICATION.md) for evidence from the local demo.

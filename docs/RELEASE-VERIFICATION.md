@@ -6,16 +6,16 @@ This report records Careplank's local synthetic-data implementation and the actu
 
 ## Companion candidate checks
 
-The [repository checks](https://github.com/ahmershahdev/careplank/actions/runs/52163521439),
-[Android API 35 emulator](https://github.com/ahmershahdev/careplank/actions/runs/52163521499)
-and [iOS simulator](https://github.com/ahmershahdev/careplank/actions/runs/52163521307)
-passed on `ad5fc6a`. Both companions revalidated an active session and required
+The [repository checks](https://github.com/ahmershahdev/careplank/actions/runs/52168303847),
+[Android API 35 emulator](https://github.com/ahmershahdev/careplank/actions/runs/52168303812)
+and [iOS simulator](https://github.com/ahmershahdev/careplank/actions/runs/52168303845)
+passed on `3b37ded`. Both companions revalidated an active session and required
 sign-in after an administrator suspended the offline patient. The iOS run
-passed seven hosted tests and one UI test with synthetic authentication.
+passed eight hosted tests and one UI test with synthetic authentication.
 Xcode measured 161 of 195 Swift lines (82.56%). LLVM provided no Swift branch
-counters. These results precede the extended messaging and permission tests.
+counters. The simulator used five and then ten independent WebKit stores on one phone. The server held requests until each group arrived and each client verified the account shown after navigation.
 
-The following local checks used the companion candidate and synthetic data.
+A clean clone of `ad03512` passed the local server, browser, dependency audit, SBOM, concurrency and soak checks. On that revision, CI flagged button contrast in WebKit and timed out reading the clinician's message. The follow-up waited for fonts and button transitions, then checked the message redirect and bubble text separately. Both CI jobs passed on `3b37ded`. The local results below include earlier container and scanner runs on synthetic data.
 
 | Check | Observed result |
 | --- | --- |
@@ -24,7 +24,7 @@ The following local checks used the companion candidate and synthetic data.
 | Scanner evidence | Gitleaks reported zero findings on the staged source. After an initial database timeout, Trivy refreshed its database and repeated the candidate image scan on December 27, 2026 UTC. It reported zero findings for Alpine and Node packages. |
 | Session recovery | Chromium checked keyboard retry, the offline accessibility tree and the sign-in destination after suspension across six roles. The active administrator returned to the overview. |
 | Android | Maven verified 12 Robolectric tests and 136/136 Java branches. In the extended API 30 emulator run, the patient resumed an active session. A clinician sent a message during an outage. After reconnecting, the notification omitted the text and the conversation displayed it. During a second outage the administrator suspended the patient. The offline page hid the message and reconnecting required sign-in. |
-| iOS test harness | Five and then ten independent HTTP clients reached the notification barrier and retained their identities. Desktop WebKit verified consent withdrawal, denied export, simulated camera denial and message privacy. These checks exercise the fixtures. The extended native tests still require a simulator run. |
+| iOS recovery | The simulator verified that the caregiver lost access to the record and export after revocation. It also tested a simulated camera refusal, a generic notification after connection loss, the authorized conversation and a second interruption during suspension. |
 | Container recovery | The isolated Compose drill accepted a clean file, rejected the standard scanner fixture, quarantined a file during scanner downtime, retried after recovery and retrieved the files after an application restart. |
 | Concurrent clients | Five and ten distinct clients completed 48 and 100 requests in the isolated application container. Ten patients requested one slot. One booked it and nine received HTTP 409. The overload scenario recorded 70 HTTP 429 responses and the two-minute soak completed 192 requests. |
 | k6 | The separate local workspace run passed 524 checks across 277 requests with zero HTTP failures. The p95 was 221 ms and the p99 was 768 ms. |
@@ -35,12 +35,22 @@ source must appear in the LLVM report with a positive branch count and zero
 missed branches. A missing counter leaves the release blocked. The release run uses the platform authentication adapter. The default simulator run uses a synthetic response. Keep the Xcode
 line report and LLVM branch report with the same test result bundle.
 
-The new hosted tests inject success and cancellation into the device challenge
-and check the privacy cover while authentication is pending. Record an enrolled
-device run separately. For each role, use a screen reader to verify the page
-heading, offline message, retry control and destination after reconnection.
-Record the reader, OS, browser, role and spoken result. A revoked account
-must return to sign-in without exposing the previous workspace.
+Android uses the WebView cookie store, rejects third-party cookies and disables app backups. iOS uses a nonpersistent WebKit store. The session cookie was inaccessible to page JavaScript on both platforms. These checks do not establish hardware-backed storage. The iOS challenge tests cover cancellation and success with injected responses. Enrolled-device authentication and native media prompts still need separate evidence.
+
+### Screen-reader recovery
+
+On December 27, 2026 UTC, Orca 43.1 ran with Chromium 156 on Debian 12.15 in an isolated container using the web application from `ad03512`. The check used AT-SPI to activate each demo account, then keyboard navigation and Orca's speech log. The Firefox attempt stalled. No audio quality or mobile screen-reader assessment was made.
+
+| Account | Overview heading | After retry |
+| --- | --- | --- |
+| Patient | Hello, Alex. | Welcome back. |
+| Caregiver | Hello, Taylor. | Welcome back. |
+| Clinician | Hello, Maya. | Welcome back. |
+| Scheduler | Hello, Sam. | Welcome back. |
+| Records administrator | Hello, Jordan. | Welcome back. |
+| Administrator | Hello, Casey. | Hello, Casey. |
+
+After a connection drop and reload, Orca announced **You're offline** as a level-one heading. Tab reached **Try again** as a visited link. The test suspended the five non-administrator accounts before retrying. After reconnection, pressing Enter returned each suspended account to **Sign in** with the heading **Welcome back**. The active administrator returned to the overview. The automated keyboard test also checks that back navigation keeps the revoked workspace hidden.
 
 ## Roadmap implementation and release gates
 
