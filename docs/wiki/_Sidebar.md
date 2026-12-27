@@ -14,7 +14,7 @@
 **Verification**
 
 - [[Test results|Release-verification]]
-- [[Open milestones|Roadmap#open-milestones]]
+- [[Milestone status|Roadmap#milestone-status]]
 - [CI runs](https://github.com/ahmershahdev/careplank/actions)
 - [Releases](https://github.com/ahmershahdev/careplank/releases)
 

@@ -1,12 +1,12 @@
 # Careplank enterprise delivery roadmap
 
-## Open milestones
+## Milestone status
 
-| Open issue | Remaining work |
+| Issue | Evidence and remaining work |
 | --- | --- |
-| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Review the companion session and revocation evidence in the [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks). |
-| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | Verify enrolled-device unlock and native permission prompts. The local demo uses in-app notifications. |
-| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Review the six-role Orca results and scanner recovery evidence. |
+| [Identity and sessions #2](https://github.com/ahmershahdev/careplank/issues/2) | Both companions required sign-in after suspension. See the [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks). |
+| [Mobile reliability #7](https://github.com/ahmershahdev/careplank/issues/7) | The Android 15 emulator passed enrolled PIN cancellation, unlock and camera denial. The local demo uses in-app notifications. |
+| [Accessibility and resilience #8](https://github.com/ahmershahdev/careplank/issues/8) | Orca announced the offline heading, retry link and correct destination for all six roles. Scanner and restart checks passed. |
 | [Coverage and concurrency #9](https://github.com/ahmershahdev/careplank/issues/9) | Measure Swift branches per module and complete outstanding device coverage. |
 | [Release validation #10](https://github.com/ahmershahdev/careplank/issues/10) | Repeat the full release checks on one clean checkout after the remaining gates pass. |
 
@@ -24,22 +24,14 @@ These results apply to [version 0.1.0-preview.1](https://github.com/ahmershahdev
 
 ## Device and recovery results
 
-The [API 35 recovery test](https://github.com/ahmershahdev/careplank/actions/runs/52021250863)
-removed the emulator's connection, suspended the patient from another
-session and verified the offline page and sign-in requirement on reconnect.
-In a separate check with an active account, the Android 11 emulator reloaded the workspace on resume. With its local
-connection removed, it showed the offline page. Restoring the connection and
-choosing **Try again** returned to the overview. The [iOS simulator run](https://github.com/ahmershahdev/careplank/actions/runs/52018267634)
-passed five hosted tests and one UI test, including a simulated network failure
-and a suspension from a separate WebKit session. The [verification report](RELEASE-VERIFICATION.md)
-lists the coverage limits, role checks and container measurements.
+The [Android 15 emulator](https://github.com/ahmershahdev/careplank/actions/runs/52174276821) denied the system camera prompt, recovered an authorized conversation after an outage and required sign-in after suspension. Cancelling device authentication returned to the launcher. Entering a temporary PIN opened the public workspace. See the [verification report](RELEASE-VERIFICATION.md) for simulator results, screen-reader checks and container measurements.
 
 ## How to verify the remaining work
 
 - **Identity (#2).** Review the [session evidence](RELEASE-VERIFICATION.md#companion-candidate-checks) from Android and iOS. The local demo uses a simulated mailbox and CAPTCHA.
-- **Mobile (#7).** Repeat the device lock flow with a credential enrolled. Verify that private content stays covered. The local demo delivers notifications inside the workspace. Deny the camera, interrupt a consultation and revoke sharing from a second session. Record the result after reconnecting on each platform.
+- **Mobile (#7).** Run `bash scripts/test-android.sh` on a Linux host with KVM. The script provisions a disposable emulator. It checks permission denial, generic in-app notifications, recovery and device unlock. No personal phone is required.
 - **Interface and recovery (#8).** Review the [Orca results](RELEASE-VERIFICATION.md#screen-reader-recovery) alongside the scanner interruption and restore checks.
-- **Test coverage (#9).** [Xcode on 3b37ded](https://github.com/ahmershahdev/careplank/actions/runs/52168303845) measured 161 of 195 Swift lines. LLVM emitted no Swift branch counters. Collect branch counts per Swift module, cover missed paths and rerun the native and concurrent workflows. The [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks) records the server, browser and Java results.
+- **Test coverage (#9).** [Xcode on ef341d7](https://github.com/ahmershahdev/careplank/actions/runs/52174276816) measured 171 of 211 Swift lines. LLVM emitted no Swift branch counters. Collect branch counts per Swift module, cover missed paths and rerun the native and concurrent workflows. The [candidate report](RELEASE-VERIFICATION.md#companion-candidate-checks) records the server, browser and Java results.
 - **Final release (#10).** Start from a clean clone of the candidate commit. Record the seed, build, native tests, coverage, five- and ten-client workloads, restore drill and SBOM together. Check documentation links and image downloads against the same tag.
 
 The checklists below describe the original scope. See the [verification report](RELEASE-VERIFICATION.md) for evidence from the local demo.
