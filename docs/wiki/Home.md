@@ -16,7 +16,7 @@ Book an appointment as a patient, open the clinician’s schedule and see
 what a caregiver can read after the patient changes a sharing permission.
 The local demo includes nine accounts across six roles.
 
-> **Local preview** — Use synthetic data only. Careplank does not diagnose
+> **Local demo** — Use synthetic data only. Careplank does not diagnose
 > conditions or recommend treatment. Clinicians write the care plans.
 
 | Start here | What you can do |
@@ -24,7 +24,7 @@ The local demo includes nine accounts across six roles.
 | [Run the demo](https://github.com/ahmershahdev/careplank/wiki/Local-setup) | Start the server, open the role picker and try the local mailbox. |
 | [Follow a visit](https://github.com/ahmershahdev/careplank/wiki/Clinic-walkthrough) | Compare two accounts, check a booking and revoke access. |
 | [Review the implementation](https://github.com/ahmershahdev/careplank/wiki/Architecture) | Trace a booking through the server and SQLite diagrams. |
-| [Check release readiness](https://github.com/ahmershahdev/careplank/wiki/Roadmap) | See which checks passed and what remains open. |
+| [Check release readiness](https://github.com/ahmershahdev/careplank/wiki/Roadmap) | Review the [v0.1.0](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0) checks and Swift coverage exception. |
 
 ## Workspace gallery
 

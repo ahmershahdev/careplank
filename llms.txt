@@ -5,5 +5,6 @@
 - [Careplank](https://careplank.ahmershah.dev/): Public product overview.
 - [Privacy and data](https://careplank.ahmershah.dev/privacy): Data handling and demonstration scope.
 - [Full product description](https://careplank.ahmershah.dev/llms-full.txt): Implemented features and boundaries.
+- [v0.1.0](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0): Local Docker demo, test results, Swift coverage exception and SBOM.
 - [Source repository](https://github.com/ahmershahdev/careplank): Setup, architecture and verification.
 - [Ahmer Shah](https://ahmershah.dev/): Creator and maintainer. Support contact: support@ahmershah.dev.

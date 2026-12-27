@@ -4,11 +4,17 @@ Creator and maintainer: [Ahmer Shah](https://ahmershah.dev/). Support: [support@
 
 This report records Careplank's local synthetic-data implementation and the actual validation phases. Hosted deployment is excluded from the current scope. The application remains a demonstration and is unsuitable for real medical data without further production security, operational and regulatory assessment.
 
+## v0.1.0 release scope
+
+The owner approved a Swift coverage exception for issues #9 and #10 for this local, synthetic-data release only. Xcode measured **171 of 211 executable lines (81.04%)**. LLVM emitted no Swift branch counters. Swift and project-wide branch coverage remain unverified. The strict `--release` gate remains in place for future releases.
+
+The [simulator suite](https://github.com/ahmershahdev/careplank/actions/runs/52175169148) passed eight hosted tests and two UI tests. The [Android emulator](https://github.com/ahmershahdev/careplank/actions/runs/52175169132) passed the recovery checks. Neither run used a physical phone. Successful biometric unlock on hardware remains untested. [Repository CI](https://github.com/ahmershahdev/careplank/actions/runs/52175169187) covered the server, browser and concurrent workflows. See the [v0.1.0](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0) assets for the final build results and dependency inventory.
+
 ## Companion candidate checks
 
 On `ef341d7`, [repository CI](https://github.com/ahmershahdev/careplank/actions/runs/52174276873) passed 50 server tests and 39 browser tests. All 365 browser branches ran. Five and ten distinct clients completed the role checks. Ten patients competed for one slot and nine received HTTP 409.
 
-The [iOS simulator](https://github.com/ahmershahdev/careplank/actions/runs/52174276816) passed eight hosted tests and two UI tests. The platform challenge covered the workspace before confirmation. The separate synthetic sign-in tests verified revocation, reconnect, message privacy, simulated camera denial and five and ten independent WebKit sessions. Xcode measured **171/211 Swift lines (81.04%)**. LLVM reported no branch counters. The project-wide branch requirement and final release remain open.
+The [iOS simulator](https://github.com/ahmershahdev/careplank/actions/runs/52174276816) passed eight hosted tests and two UI tests. The platform challenge covered the workspace before confirmation. The separate synthetic sign-in tests verified revocation, reconnect, message privacy, simulated camera denial and five and ten independent WebKit sessions. Xcode measured **171/211 Swift lines (81.04%)**. LLVM reported no branch counters. See the v0.1.0 scope above for the release decision.
 
 The [Android 15 recovery job](https://github.com/ahmershahdev/careplank/actions/runs/52174276821/job/161336439094) passed all twelve steps on `ef341d7`. The permission dialog pauses the activity, so the app preserves the consultation while the dialog is open. Moving into the background still cancels pending media. On the emulator, denying access left the preview hidden and the retry button available. The system credential check used a temporary PIN on the isolated emulator. Cancelling returned to the launcher and entering the PIN opened the public workspace. Earlier Windows emulator attempts stalled in Android System UI.
 
@@ -42,7 +48,7 @@ A clean clone of `ad03512` passed the local server, browser, dependency audit, S
 On macOS, run `bash scripts/test-ios.sh` for the simulator suite. Run
 `bash scripts/test-ios.sh --release` for the Swift release gate. Each application
 source must appear in the LLVM report with a positive branch count and zero
-missed branches. A missing counter leaves the release blocked. The default
+missed branches. A missing counter fails this check. The default
 simulator suite checks the privacy cover with the platform adapter and uses
 synthetic authentication for repeatable workspace tests. The release run uses
 the platform adapter throughout. Keep the Xcode

@@ -21,6 +21,8 @@ The responsive server-rendered web application uses Node.js and SQLite. Syntheti
 
 Careplank is designed for synthetic demonstrations. Do not submit real patient information. Local Android and iOS companion source is provided. Device runtime verification, native app distribution, real clinical integrations and production healthcare security certification remain open.
 
+The v0.1.0 local demo passed 50 server tests and 39 browser tests. Native checks used an Android emulator and an iOS simulator. Swift line coverage was 171/211 (81.04%). Swift branch coverage is unverified and has a release-specific exception. Release evidence and SBOM are at https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0.
+
 Source and implementation documentation: https://github.com/ahmershahdev/careplank
 
 Creator and maintainer: Ahmer Shah — https://ahmershah.dev/

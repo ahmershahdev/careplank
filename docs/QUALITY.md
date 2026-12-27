@@ -54,6 +54,8 @@ Run `npm test` for Node tests and `npm run test:e2e` for browser tests. The path
 
 The table covers automated scenarios and does not demonstrate every action or failure path. Native push, platform authentication, device storage, lifecycle transitions and end-to-end Android and iOS execution still require device evidence. See the [verification report](RELEASE-VERIFICATION.md) for measured coverage and remaining release gates.
 
+For v0.1.0 only, the owner accepted the [Swift exception](RELEASE-VERIFICATION.md#v010-release-scope) for M9 and M10. The simulator suite measured 81.04% line coverage. The strict branch check remains unchanged and Swift branch coverage is unknown.
+
 ## Final completion (M10)
 
 Verify a clean clone, install/build/seed, all test gates, final 5/10-user scenarios, benchmark and security reports, restore drill, actual screenshots and architecture, public documentation, SBOM and version release. Hosted deployment is optional.
