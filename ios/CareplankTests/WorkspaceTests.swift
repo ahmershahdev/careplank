@@ -161,12 +161,17 @@ final class WorkspaceTests: XCTestCase {
                 return true;
             })()
             """)
-        let received = "document.querySelector('.message-stream')?.innerText.includes('Synthetic reconnect message')"
+        let received = """
+            [...document.querySelectorAll('.message-stream .bubble p')].some(
+                message => message.textContent === 'Synthetic reconnect message'
+            )
+            """
+        try await wait(clinician.web, "location.search.includes('notice=message')")
         try await wait(clinician.web, received)
         patient.resumeWorkspace()
         try await wait(patient.web, "location.pathname === '/app/overview' && document.querySelector('form[action=\"/action/logout\"]')")
         try await visit(patient.web, "/app/notifications", expecting:
-            "document.body.innerText.includes('You have a new care message.') && !document.body.innerText.includes('Synthetic reconnect message')")
+            "document.body.textContent.includes('You have a new care message.') && !document.body.textContent.includes('Synthetic reconnect message')")
         try await visit(patient.web, "/app/messages?with=clinician", expecting: received)
         try await interruptNavigation()
 

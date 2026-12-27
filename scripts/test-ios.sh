@@ -37,7 +37,10 @@ xcodebuild test -project Careplank.xcodeproj -scheme Careplank \
   -destination "platform=iOS Simulator,id=$simulator" \
   SWIFT_ACTIVE_COMPILATION_CONDITIONS="$conditions" \
   -parallel-testing-enabled NO -enableCodeCoverage YES \
-  -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Test.xcresult"
+  -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Test.xcresult" || {
+    tail -50 "$work/server.log"
+    exit 1
+  }
 xcrun xccov view --report "$work/Test.xcresult"
 xcrun xccov view --report --json "$work/Test.xcresult" > "$work/coverage.json"
 profile="$(find "$work/DerivedData/Build/ProfileData" -name Coverage.profdata -print -quit)"

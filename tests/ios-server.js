@@ -11,6 +11,10 @@ for (const n of [3, 4]) {
 
 const batches = new Map();
 createServer((req, res) => {
+  const path = req.url.split("?")[0];
+  if (path.startsWith("/action/") || path.startsWith("/app/")) {
+    res.once("finish", () => console.log(req.method, path, res.statusCode));
+  }
   // Drop only the marked WebKit navigation, including automatic network retries.
   if (req.method === "GET" && ["/app/overview", "/app/messages?with=clinician"].includes(req.url) &&
       req.headers["x-careplank-test"] === "disconnect") {

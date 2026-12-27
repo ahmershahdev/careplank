@@ -64,13 +64,25 @@ test("mobile patient navigation and scanned record downloads work across browser
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const buttons = [...document.querySelectorAll(".button.primary")];
+    await Promise.all(
+      buttons.flatMap((button) =>
+        button.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+  });
   const dash = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(
     dash.violations.map((v) => ({
       id: v.id,
-      nodes: v.nodes.map((n) => n.target),
+      nodes: v.nodes.map(({ target, failureSummary }) => ({
+        target,
+        failureSummary,
+      })),
     })),
   ).toEqual([]);
   await page.getByRole("button", { name: "Toggle navigation" }).click();
