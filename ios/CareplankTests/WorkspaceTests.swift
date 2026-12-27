@@ -4,6 +4,32 @@ import WebKit
 
 final class WorkspaceTests: XCTestCase {
     @MainActor
+    func testDeviceChallengeCoversWorkspaceUntilConfirmation() throws {
+        let controller = WorkspaceController()
+        var reply: ((Bool) -> Void)?
+        controller.authenticate = { reply = $0 }
+        controller.loadViewIfNeeded()
+        XCTAssertFalse(controller.privacyCover.isHidden)
+        XCTAssertTrue(controller.privacyCover.accessibilityViewIsModal)
+        XCTAssertNil(controller.web.url)
+        let confirm = try XCTUnwrap(reply)
+        confirm(true)
+        XCTAssertTrue(controller.privacyCover.isHidden)
+    }
+
+    @MainActor
+    func testCancelledChallengeKeepsWorkspaceCovered() {
+        let controller = WorkspaceController()
+        controller.authenticate = { $0(false) }
+        controller.loadViewIfNeeded()
+        XCTAssertFalse(controller.privacyCover.isHidden)
+        XCTAssertNil(controller.web.url)
+        controller.active()
+        XCTAssertFalse(controller.privacyCover.isHidden)
+        XCTAssertNil(controller.web.url)
+    }
+
+    @MainActor
     func testSuspendedSessionCannotReturnToPrivateWorkspace() async throws {
         let patient = WorkspaceController()
         let admin = WorkspaceController()
@@ -36,6 +62,13 @@ final class WorkspaceTests: XCTestCase {
         try await signIn(admin, "admin")
         XCTAssertFalse(patient.web.configuration.websiteDataStore.isPersistent)
         XCTAssertFalse(patient.web.isHidden)
+        _ = try await patient.web.evaluateJavaScript("window.beforePause = true")
+        patient.resumeWorkspace()
+        XCTAssertTrue(patient.web.isHidden)
+        try await wait(patient.web, "location.pathname === '/app/overview' && !window.beforePause && document.querySelector('form[action=\"/action/logout\"]')")
+        XCTAssertFalse(patient.web.isHidden)
+        let visible = try await patient.web.evaluateJavaScript("document.cookie.split('; ').some(value => value.startsWith('careplank='))")
+        XCTAssertEqual(visible as? Bool, false)
         let cookies = await patient.web.configuration.websiteDataStore.httpCookieStore.allCookies()
         XCTAssertTrue(cookies.contains { $0.isHTTPOnly && $0.domain == "127.0.0.1" })
         let retry = try XCTUnwrap(patient.view.subviews.compactMap { $0 as? UIButton }.first)

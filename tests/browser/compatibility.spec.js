@@ -2,10 +2,7 @@ import { withWorkspace } from "./isolated-workspace.js";
 import { test, expect } from "./coverage-fixture.js";
 import AxeBuilder from "@axe-core/playwright";
 
-test("public site, authentication and mobile role workspace are accessible", async ({
-  page,
-  browserName,
-}) => {
+test("public site and authentication are accessible on phones", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -49,6 +46,14 @@ test("public site, authentication and mobile role workspace are accessible", asy
       nodes: v.nodes.map((n) => n.target),
     })),
   ).toEqual([]);
+});
+
+test("mobile patient navigation and scanned record downloads work across browsers", async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo");
   await page
     .getByRole("button", { name: "Patient Alex Morgan", exact: true })

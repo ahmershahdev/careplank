@@ -38,7 +38,12 @@ async function request(path, options = {}) {
   const response = await fetch(url, {
     redirect: "manual",
     ...options,
-    headers: { ...(cookie ? { cookie } : {}), ...options.headers },
+    // Use fresh connections across slow Compose restarts without replaying writes.
+    headers: {
+      connection: "close",
+      ...(cookie ? { cookie } : {}),
+      ...options.headers,
+    },
   });
   if (response.headers.get("set-cookie"))
     cookie = response.headers.get("set-cookie").split(";")[0];

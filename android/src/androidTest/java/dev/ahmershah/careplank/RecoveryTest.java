@@ -66,7 +66,12 @@ public final class RecoveryTest extends Instrumentation {
             awaitPage(patient, patient + ".form.querySelector('button').click()", "demo");
             awaitPage("location.pathname === '/app/overview' && navigator.serviceWorker.controller "
                     + "&& document.fonts.status === 'loaded' && performance.now() > 3000 "
-                    + "&& document.body.innerText.includes('Hello, Alex')", "", "signed-in");
+                    + "&& document.body.innerText.includes('Hello, Alex')",
+                    "window.beforePause = true", "signed-in");
+            awaitPage("location.pathname === '/app/overview' && !window.beforePause "
+                    + "&& document.querySelector('form[action=\"/action/logout\"]') "
+                    + "&& !document.cookie.split('; ').some(value => value.startsWith('careplank='))",
+                    "", "revalidated");
             awaitPage("document.title === 'Offline | Careplank' && !document.body.innerText.includes('Alex')",
                     "", "offline");
             awaitPage("location.pathname === '/login' && document.querySelector('#account-password')",

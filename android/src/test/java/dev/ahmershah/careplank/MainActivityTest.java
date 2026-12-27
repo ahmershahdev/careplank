@@ -84,9 +84,12 @@ public class MainActivityTest {
         navigation.onReceivedError(web, request(HOME, true, false), null);
         navigation.onPageFinished(web, HOME);
         assertEquals(View.VISIBLE, offline.getVisibility());
+        assertEquals(View.INVISIBLE, web.getVisibility());
         offline.getChildAt(1).performClick();
+        assertEquals(View.INVISIBLE, web.getVisibility());
         navigation.onPageStarted(web, HOME, null);
         navigation.onPageFinished(web, HOME);
+        assertEquals(View.VISIBLE, web.getVisibility());
         assertEquals(View.GONE, offline.getVisibility());
     }
 

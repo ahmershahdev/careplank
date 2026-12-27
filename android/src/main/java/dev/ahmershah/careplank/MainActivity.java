@@ -81,7 +81,13 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){failed=false;unavailable.setVisibility(View.GONE);}
-            @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){if(req.isForMainFrame()){failed=true;unavailable.setVisibility(View.VISIBLE);}}
+            @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError error) {
+                if (req.isForMainFrame()) {
+                    failed = true;
+                    web.setVisibility(View.INVISIBLE);
+                    unavailable.setVisibility(View.VISIBLE);
+                }
+            }
             @Override public void onPageFinished(WebView view,String url){if(!failed){unavailable.setVisibility(View.GONE);if(backgroundTime<0&&!checkingLock)web.setVisibility(View.VISIBLE);}}
         });
         web.setWebChromeClient(new WebChromeClient(){

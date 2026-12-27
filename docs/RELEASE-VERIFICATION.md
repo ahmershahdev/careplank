@@ -4,6 +4,34 @@ Creator and maintainer: [Ahmer Shah](https://ahmershah.dev/). Support: [support@
 
 This report records Careplank's local synthetic-data implementation and the actual validation phases. Hosted deployment is excluded from the current scope. The application remains a demonstration and is unsuitable for real medical data without further production security, operational and regulatory assessment.
 
+## Companion candidate checks
+
+These local results cover the working tree on `feature/companion-verification`. The tagged preview and earlier CI results below describe earlier revisions.
+
+| Check | Observed result |
+| --- | --- |
+| Server and identity | `npm run test:coverage` passed 50 tests with 100% measured branches. `npm run test:release` passed a clean staged installation, syntax checks, the 50 tests, npm audit and CycloneDX generation. |
+| Browser | All 39 Playwright tests passed in the final local run. Browser coverage measured 355/355 branches. Three compatibility journeys exceeded their time budgets during the first run. Splitting the public and authenticated workflows preserved the assertions. All 12 compatibility cases passed across Chromium, Firefox and WebKit. |
+| Scanner evidence | Gitleaks reported zero findings on the staged source. The Trivy database refresh timed out. An offline scan of the freshly built review image with the cached database reported zero Alpine and Node package findings. Repeat with a current database before release. |
+| Session recovery | Chromium checked keyboard retry, the offline accessibility tree and the sign-in destination after suspension across six roles. The active administrator returned to the overview. |
+| Android | Maven verified 12 Robolectric tests and 136/136 Java branches. The API 30 emulator resumed an active session, reloaded the overview, went offline during account suspension and returned to sign-in on reconnect. |
+| Container recovery | The isolated Compose drill accepted a clean file, rejected the standard scanner fixture, quarantined a file during scanner downtime, retried after recovery and retrieved the files after an application restart. |
+| Concurrent clients | Five and ten distinct clients completed 48 and 100 requests in the isolated application container. Ten patients requested one slot. One booked it and nine received HTTP 409. The overload scenario recorded 70 HTTP 429 responses and the two-minute soak completed 192 requests. |
+| k6 | The separate local workspace run passed 524 checks across 277 requests with zero HTTP failures. The p95 was 221 ms and the p99 was 768 ms. |
+
+On macOS, run `bash scripts/test-ios.sh` for the simulator suite. Run
+`bash scripts/test-ios.sh --release` for the Swift release gate. Each application
+source must appear in the LLVM report with a positive branch count and zero
+missed branches. A missing counter leaves the release blocked. The release run uses the platform authentication adapter. The default simulator run uses a synthetic response. Keep the Xcode
+line report and LLVM branch report with the same test result bundle.
+
+The new hosted tests inject success and cancellation into the device challenge
+and check the privacy cover while authentication is pending. Record an enrolled
+device run separately. For each role, use a screen reader to verify the page
+heading, offline message, retry control and destination after reconnection.
+Record the reader, OS, browser, role and spoken result. A revoked account
+must return to sign-in without exposing the previous workspace.
+
 ## Roadmap implementation and release gates
 
 | Milestone | Local evidence and scope |

@@ -40,18 +40,19 @@ async function suspendPatient() {
 
 const { server, store } = createApp({ host: "127.0.0.1", port: 4310, origin, demo: true, database: ":memory:" });
 const sessions = () => store.get("SELECT count(*) AS n FROM sessions WHERE user_id='patient'").n;
-async function resume(connected) {
+async function resume(phase) {
   await adb("shell", "input", "keyevent", "KEYCODE_HOME");
   await delay(2000);
-  if (connected) {
+  if (phase === "offline") {
     await adb("reverse", port, port);
-  } else {
+  } else if (phase === "revalidated") {
     assert.equal(sessions(), 1);
     await adb("reverse", "--remove", port);
     server.closeAllConnections();
     await suspendPatient();
     assert.equal(sessions(), 0);
   }
+  assert.equal(sessions(), phase === "signed-in" ? 1 : 0);
   await foreground();
 }
 
@@ -69,11 +70,10 @@ try {
     const phase = line.match(/^INSTRUMENTATION_STATUS: phase=(.+)$/)?.[1];
     if (!phase) continue;
     phases.push(phase);
-    if (phase === "signed-in") await resume(false);
-    if (phase === "offline") await resume(true);
+    if (["signed-in", "revalidated", "offline"].includes(phase)) await resume(phase);
   }
   assert.equal((await completed)[0], 0);
-  assert.deepEqual(phases, ["home", "demo", "signed-in", "offline", "signed-out"]);
+  assert.deepEqual(phases, ["home", "demo", "signed-in", "revalidated", "offline", "signed-out"]);
 } finally {
   server.close();
   server.closeAllConnections();

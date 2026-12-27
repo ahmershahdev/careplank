@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ $# -gt 1 || ( $# -eq 1 && ${1:-} != "--release" ) ]]; then
+  echo "Usage: bash scripts/test-ios.sh [--release]" >&2
+  exit 2
+fi
 cd "$(dirname "$0")/.."
 mkdir -p runtime
 work="$(mktemp -d "$PWD/runtime/ios.XXXXXX")"
@@ -27,9 +31,11 @@ xcrun simctl bootstatus "$simulator" -b
 cp -R ios "$work/ios"
 cd "$work/ios"
 xcodegen generate
+conditions="CAREPLANK_SYNTHETIC_TESTS"
+if [[ ${1:-} == "--release" ]]; then conditions=""; fi
 xcodebuild test -project Careplank.xcodeproj -scheme Careplank \
   -destination "platform=iOS Simulator,id=$simulator" \
-  SWIFT_ACTIVE_COMPILATION_CONDITIONS=CAREPLANK_SYNTHETIC_TESTS \
+  SWIFT_ACTIVE_COMPILATION_CONDITIONS="$conditions" \
   -parallel-testing-enabled NO -enableCodeCoverage YES \
   -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Test.xcresult"
 xcrun xccov view --report "$work/Test.xcresult"
@@ -39,15 +45,23 @@ products="$work/DerivedData/Build/Products/Debug-iphonesimulator/Careplank.app"
 binary="$products/Careplank"
 if [[ -f "$products/Careplank.debug.dylib" ]]; then binary="$products/Careplank.debug.dylib"; fi
 xcrun llvm-cov export -summary-only -instr-profile="$profile" "$binary" > "$work/llvm.json"
-node - "$work/llvm.json" <<'NODE'
-const files = require(process.argv[2]).data.flatMap(entry => entry.files)
-  .filter(file => file.filename.includes('/Careplank/') && file.filename.endsWith('.swift'));
-if (!files.length) throw Error("Missing Swift application coverage");
-for (const {filename, summary} of files) {
-  const branches = summary.branches;
-  console.log(filename, branches?.count
-    ? `branches ${branches.covered}/${branches.count}`
+node - "$work/llvm.json" "${1:-}" <<'NODE'
+const { readdirSync } = require("node:fs");
+const { resolve } = require("node:path");
+const files = require(process.argv[2]).data.flatMap(entry => entry.files);
+const sources = readdirSync("Careplank", { recursive: true }).filter(name => name.endsWith(".swift"));
+if (!sources.length) throw Error("Missing Swift application sources");
+for (const source of sources) {
+  const file = files.find(item => resolve(item.filename) === resolve("Careplank", source));
+  if (!file) throw Error("Missing application coverage for " + source);
+  const branches = file.summary.branches;
+  const measured = Number.isSafeInteger(branches?.count) && branches.count > 0;
+  console.log(source, measured
+    ? "branches " + branches.covered + "/" + branches.count
     : "No branch counters reported. Swift branch coverage is unverified.");
+  if (process.argv[3] === "--release" && (!measured || branches.covered !== branches.count)) {
+    process.exitCode = 1;
+  }
 }
 NODE
 echo "Simulator test evidence in $work"

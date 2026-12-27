@@ -9,6 +9,9 @@ async function openWorkspace(context, id) {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.reload();
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveAccessibleName(/\S/);
+  await expect(page.getByRole("link", { name: /^Notifications/ })).toBeVisible();
   return page;
 }
 
@@ -17,6 +20,13 @@ async function disconnect(page) {
   await page.reload();
   await expect(page.getByRole("heading", { name: "You're offline." })).toBeVisible();
   await expect(page.locator("#sidebar")).toHaveCount(0);
+  await expect(page.getByRole("main")).toMatchAriaSnapshot(`
+    - main:
+      - heading "You're offline." [level=1]
+      - paragraph: Reconnect to access your secure workspace. No changes have been submitted.
+      - paragraph:
+        - link "Try again"
+  `);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Try again" })).toBeFocused();
 }
@@ -50,6 +60,8 @@ test("keyboard reconnect respects clinic suspensions across all six roles", asyn
             await page.keyboard.press("Enter");
             await expect(page).toHaveURL("/login");
             await expect(page.getByLabel("Email address")).toBeVisible();
+            await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveAccessibleName(/\S/);
+            await expect(page.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
             await page.goBack();
             await expect(page.locator("#sidebar")).toHaveCount(0);
             await page.goto("/app/overview");
