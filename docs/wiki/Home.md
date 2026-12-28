@@ -12,6 +12,10 @@
 
 ## Explore a clinic visit
 
+[Project and screenshots](https://ahmershah.dev/projects/careplank) · [Video tour (6:20)](https://ahmershah.dev/projects/careplank/walkthrough-720.mp4) · [The Last Appointment Slot](https://ahmershah.dev/blogs/careplank-the-last-appointment-slot) · [Case study: One Visit, Six Roles](https://ahmershah.dev/blogs/careplank-case-study-a-clinic-visit)
+
+The video shows v0.1.0-preview.1. For the final test results, see the [v0.1.0 release](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0).
+
 Book an appointment as a patient, open the clinician’s schedule and see
 what a caregiver can read after the patient changes a sharing permission.
 The local demo includes nine accounts across six roles.

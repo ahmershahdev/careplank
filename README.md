@@ -17,6 +17,10 @@ reserve a room, review consent and respond to service requests.
 
 ## Project walkthrough
 
+[Project and screenshots](https://ahmershah.dev/projects/careplank) · [Video tour (6:20)](https://ahmershah.dev/projects/careplank/walkthrough-720.mp4) · [The Last Appointment Slot](https://ahmershah.dev/blogs/careplank-the-last-appointment-slot) · [Case study: One Visit, Six Roles](https://ahmershah.dev/blogs/careplank-case-study-a-clinic-visit)
+
+The video shows v0.1.0-preview.1. For the final test results, see the [v0.1.0 release](https://github.com/ahmershahdev/careplank/releases/tag/v0.1.0).
+
 [Follow a clinic visit](https://github.com/ahmershahdev/careplank/wiki/Clinic-walkthrough) from booking to follow-up. See the [architecture](docs/ARCHITECTURE.md) for the scheduling and authorization rules.
 
 ## Quick start
